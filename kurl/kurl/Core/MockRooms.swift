@@ -126,6 +126,35 @@ enum MockRooms {
     private static var nextRoomId: Int64 = 10
     private static var nextInviteId: Int64 = 100
 
+    private struct Door {
+        let room: Room
+        let inviter: Person?
+        var approval = false
+        var reason: String?
+        var removed = false
+    }
+
+    private static func door(
+        _ id: Int64, _ name: String, _ members: [Person], inviter: Person?, approval: Bool = false,
+        reason: String? = nil, removed: Bool = false
+    ) -> Door {
+        Door(
+            room: Room(id: id, name: name, owner: false, hiddenFromFeed: false, approval: false, unread: 0, members: members),
+            inviter: inviter, approval: approval, reason: reason, removed: removed)
+    }
+
+    private static let doors: [String: Door] = [
+        "mockjoin": door(8, "주말 러닝", [minji, junho, haneul], inviter: minji),
+        "mockask": door(9, "독서 모임", [kim, sora, narae], inviter: kim, approval: true),
+        "mocknoinviter": door(90, "보드게임", [dohyun, hanbit], inviter: nil),
+        "mockexpired": door(91, "지난 여름 캠프", [yuki, eunseong], inviter: yuki, reason: "expired"),
+        "mockdisabled": door(92, "사진 동호회", [sora], inviter: sora, reason: "disabled"),
+        "mockusedup": door(93, "스터디 3기", [kim, junho], inviter: kim, reason: "used_up"),
+        "mockfull": door(94, "동네 친구들", [minji, haneul, sora, dohyun], inviter: minji, reason: "full"),
+        "mockremoved": door(95, "옛 프로젝트", [yuki, kim], inviter: yuki, removed: true),
+    ]
+    private static var asked: Set<String> = []
+
     static func roomNotesForFollowing() -> [[String: Any]] {
         posts.filter { post in rooms.contains { $0.id == post.roomId && !$0.hiddenFromFeed } }
             .sorted { newerFirst($0, $1) }
@@ -246,7 +275,7 @@ enum MockRooms {
             let code = "r\(nextInviteId)x"
             let invite: [String: Any] = [
                 "id": nextInviteId, "code": code, "url": "https://kurl.me/R\(nextInviteId)k",
-                "pageUrl": "https://blog.kurl.me/ko/rooms/join/\(code)",
+                "pageUrl": "https://kurl.me/rooms/join/\(code)",
                 "maxUses": options["maxUses"] ?? NSNull(), "uses": 0,
                 "approval": (options["approval"] as? Bool) ?? rooms[index].approval,
                 "expiresAt": NSNull(), "disabled": false,
@@ -288,6 +317,81 @@ enum MockRooms {
         default:
             return nil
         }
+    }
+
+    // MARK: 초대 링크
+
+    static func inviteRoutes(parts: [String], method: String) throws -> Data? {
+        if method == "GET", parts.count == 3, parts[0] == "public", parts[1] == "room-invites" {
+            return json(try landing(parts[2]))
+        }
+        if method == "POST", parts.count == 3, parts[0] == "room-invites", parts[2] == "join" {
+            return json(try join(parts[1]))
+        }
+        return nil
+    }
+
+    private static func minted(_ code: String) -> (room: Room, invite: [String: Any])? {
+        for (roomId, list) in invites {
+            if let invite = list.first(where: { $0["code"] as? String == code }),
+               let room = rooms.first(where: { $0.id == roomId }) {
+                return (room, invite)
+            }
+        }
+        return nil
+    }
+
+    private static func landing(_ code: String) throws -> [String: Any] {
+        if let mine = minted(code) {
+            let off = mine.invite["disabled"] as? Bool == true
+            return landingView(
+                mine.room, inviter: me, approval: mine.invite["approval"] as? Bool ?? false,
+                reason: off ? "disabled" : nil)
+        }
+        guard let door = doors[code] else {
+            throw APIError.server(status: 404, code: "ROOM_INVITE_NOT_FOUND", detail: "invite not found")
+        }
+        return landingView(
+            rooms.first { $0.id == door.room.id } ?? door.room, inviter: door.inviter, approval: door.approval,
+            reason: door.reason)
+    }
+
+    private static func landingView(_ room: Room, inviter: Person?, approval: Bool, reason: String?) -> [String: Any] {
+        [
+            "roomName": room.name, "inviter": inviter.map { person($0) } ?? NSNull(),
+            "memberCount": room.members.count, "members": room.members.prefix(8).map { person($0) },
+            "approval": approval, "usable": reason == nil, "reason": reason ?? NSNull(),
+        ]
+    }
+
+    private static func join(_ code: String) throws -> [String: Any] {
+        if let mine = minted(code) {
+            return ["status": "already_member", "roomId": mine.room.id]
+        }
+        guard let door = doors[code] else {
+            throw APIError.server(status: 404, code: "ROOM_INVITE_NOT_FOUND", detail: "invite not found")
+        }
+        let id = door.room.id
+        if rooms.contains(where: { $0.id == id }) { return ["status": "already_member", "roomId": id] }
+        if door.removed {
+            throw APIError.server(status: 403, code: "ROOM_REMOVED", detail: "the owner removed you from this room")
+        }
+        if asked.contains(code) { return ["status": "requested", "roomId": id] }
+        if door.reason == "full" {
+            throw APIError.server(status: 409, code: "ROOM_FULL", detail: "a room holds at most 50 members")
+        }
+        if let reason = door.reason {
+            throw APIError.server(
+                status: 410, code: "ROOM_INVITE_UNUSABLE", detail: "this invite lets no one in: \(reason)")
+        }
+        if door.approval {
+            asked.insert(code)
+            return ["status": "requested", "roomId": id]
+        }
+        var room = door.room
+        room.members.append(me)
+        rooms.insert(room, at: 0)
+        return ["status": "joined", "roomId": id]
     }
 
     // MARK: 인용

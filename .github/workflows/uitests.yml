@@ -44,6 +44,7 @@ jobs:
         -only-testing:kurlUITests/ExploreFirstRowUITests
         -only-testing:kurlUITests/ExploreSwipeUITests
         -only-testing:kurlUITests/RoomQuoteUITests
+        -only-testing:kurlUITests/RoomLinksUITests
 
     steps:
       - uses: actions/checkout@v4

@@ -75,7 +75,50 @@ struct RoomInvite: Decodable, Hashable, Identifiable {
     let expiresAt: Date?
     let disabled: Bool
 
-    var shareURL: URL? { URL(string: url ?? pageUrl) }
+    var shareURL: URL? { AppLink.inviteURL(code: code) }
+}
+
+struct RoomInviteLanding: Decodable, Hashable {
+    let roomName: String
+    let inviter: RoomPerson?
+    let memberCount: Int64
+    let members: [RoomPerson]
+    let approval: Bool
+    let usable: Bool
+    let reason: String?
+}
+
+enum RoomInviteBlock: String, CaseIterable {
+    case expired, disabled, usedUp = "used_up", full, removed, missing
+
+    /// 서버 계약: 404 없는 초대, 403 내보내진 사람, 409 가득 참, 410 은 detail 끝에 못 쓰는 까닭이 붙는다.
+    /// 같은 상태로 오는 다른 거절(정지된 계정의 403 등)은 초대 탓이 아니다.
+    init?(status: Int, code: String? = nil, detail: String? = nil) {
+        if let code, !code.hasPrefix("ROOM_") { return nil }
+        switch status {
+        case 404: self = .missing
+        case 403: self = .removed
+        case 409: self = .full
+        case 410:
+            let reason = (detail ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            self = [.disabled, .expired, .usedUp, .full].first { reason.hasSuffix($0.rawValue) } ?? .disabled
+        default: return nil
+        }
+    }
+
+    init?(error: Error) {
+        guard let error = error as? APIError, let status = error.statusCode else { return nil }
+        if case .server(_, let code, let detail) = error {
+            self.init(status: status, code: code, detail: detail)
+        } else {
+            self.init(status: status)
+        }
+    }
+
+    init?(landing: RoomInviteLanding) {
+        guard !landing.usable else { return nil }
+        self = landing.reason.flatMap { RoomInviteBlock(rawValue: $0) } ?? .disabled
+    }
 }
 
 struct RoomJoinRequest: Decodable, Hashable, Identifiable {
@@ -252,5 +295,13 @@ enum RoomAPI {
 
     static func cancelInvitation(_ id: Int64, person userId: Int64) async throws {
         try await client.deleteVoid("/rooms/\(id)/invitations/\(userId)", authenticated: true)
+    }
+
+    static func landing(code: String) async throws -> RoomInviteLanding {
+        try await client.get("/public/room-invites/\(code)")
+    }
+
+    static func join(code: String) async throws -> RoomJoined {
+        try await client.post("/room-invites/\(code)/join", body: [String: String](), authenticated: true)
     }
 }

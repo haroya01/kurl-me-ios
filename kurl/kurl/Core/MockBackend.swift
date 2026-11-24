@@ -1427,6 +1427,7 @@ enum MockBackend {
             return lists
         }
         if let quotes = try MockRooms.quoteRoutes(parts: parts, method: method, body: body) { return quotes }
+        if let invite = try MockRooms.inviteRoutes(parts: parts, method: method) { return invite }
         if let rooms = MockRooms.respond(parts: parts, method: method, body: body) { return rooms }
 
         if parts.count >= 5, parts[0] == "public", parts[1] == "profiles", parts[3] == "posts",
