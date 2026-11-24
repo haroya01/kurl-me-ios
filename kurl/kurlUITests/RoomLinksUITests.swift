@@ -246,8 +246,8 @@ final class RoomLinksUITests: XCTestCase {
         XCTAssertTrue(app.buttons["room.compose"].waitForExistence(timeout: 6), "시트를 닫은 자리가 그 방이 아님")
     }
 
-    func testAFailedInviteSheetSaysSoAndRecoversOnRetry() {
-        let app = launch(["--tab", "rooms", "--room", "1", "--room-sheet", "invite", "--mock-fail-room-invite"])
+    func testAFailedInviteLinkSaysSoAndRecoversOnRetry() {
+        let app = launch(["--tab", "rooms", "--room", "1", "--room-sheet", "invite", "--mock-fail-room-invite", "link"])
         let retry = app.buttons["다시 시도"]
         XCTAssertTrue(retry.waitForExistence(timeout: 15), "링크를 못 불러왔는데 다시 시도가 없음")
         XCTAssertTrue(text(app, containing: "불러오지 못했어요").exists, "실패했다는 말이 없음")
@@ -258,14 +258,26 @@ final class RoomLinksUITests: XCTestCase {
         retry.tap()
         let copy = app.buttons["roomInvite.copy"]
         XCTAssertTrue(copy.waitForExistence(timeout: 8), "다시 시도해도 링크 버튼이 나오지 않음")
+        XCTAssertTrue(
+            app.buttons["roomInvite.person.haneul"].waitForExistence(timeout: 8), "다시 시도해도 팔로잉이 나오지 않음")
+        XCTAssertTrue(copy.isEnabled, "링크를 불러왔는데 버튼이 꺼져 있음")
+        XCTAssertFalse(retry.exists, "다 불러왔는데 다시 시도가 남아 있음")
+    }
+
+    func testAFailedPeopleListSaysSoInsteadOfLookingEmpty() {
+        let app = launch(["--tab", "rooms", "--room", "1", "--room-sheet", "invite", "--mock-fail-room-invite", "people"])
+        let copy = app.buttons["roomInvite.copy"]
+        XCTAssertTrue(copy.waitForExistence(timeout: 15), "초대 시트가 뜨지 않음")
+        let retry = app.buttons["다시 시도"]
         XCTAssertTrue(retry.waitForExistence(timeout: 8), "팔로잉을 못 불러왔는데 다시 시도가 없음")
         XCTAssertFalse(text(app, containing: "아직 팔로우하는 사람이 없어요").exists, "팔로잉 조회 실패를 빈 목록으로 보임")
-        XCTAssertTrue(copy.isEnabled, "링크는 불러왔는데 버튼이 꺼져 있음")
+        XCTAssertFalse(app.buttons["roomInvite.person.haneul"].exists, "실패했는데 사람이 보임")
         attach("invite-sheet-list-failed")
 
         retry.tap()
         XCTAssertTrue(
             app.buttons["roomInvite.person.haneul"].waitForExistence(timeout: 8), "다시 시도해도 팔로잉이 나오지 않음")
         XCTAssertFalse(retry.exists, "다 불러왔는데 다시 시도가 남아 있음")
+        XCTAssertTrue(copy.isEnabled, "사람 목록 실패가 링크 버튼까지 껐음")
     }
 }

@@ -185,6 +185,7 @@ private struct AppLinkSheet: View {
             RouteView(route: route)
         } else {
             RouteView(route: route)
+                .navigationBarBackButtonHidden(true)
                 .toolbar { closeButton }
         }
     }

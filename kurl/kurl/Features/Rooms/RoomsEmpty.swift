@@ -202,12 +202,11 @@ struct EmptyRooms: View {
                     .padding(.top, 14)
                 Hairline().padding(.bottom, 16)
                 HStack(spacing: 10) {
-                    Text(verbatim: "blog.kurl.me/rooms/join/······")
+                    Text(verbatim: "blog.kurl.me/rooms/join/···")
                         .typeScale(.meta)
                         .monospaced()
                         .foregroundStyle(Palette.faint)
                         .lineLimit(1)
-                        .truncationMode(.middle)
                     Spacer(minLength: 8)
                     Button(action: create) {
                         Text("링크 만들기")
