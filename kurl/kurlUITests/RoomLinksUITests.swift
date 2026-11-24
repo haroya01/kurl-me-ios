@@ -227,4 +227,27 @@ final class RoomLinksUITests: XCTestCase {
         send.tap()
         XCTAssertTrue(text(app, containing: "1명에게 초대를 보냈어요").waitForExistence(timeout: 6), "초대를 보냈다는 안내가 없음")
     }
+
+    func testAFailedInviteSheetSaysSoAndRecoversOnRetry() {
+        let app = launch(["--tab", "rooms", "--room", "1", "--room-sheet", "invite", "--mock-fail-room-invite"])
+        let retry = app.buttons["다시 시도"]
+        XCTAssertTrue(retry.waitForExistence(timeout: 15), "링크를 못 불러왔는데 다시 시도가 없음")
+        XCTAssertTrue(app.staticTexts["불러오지 못했어요"].exists, "실패했다는 말이 없음")
+        XCTAssertFalse(app.buttons["roomInvite.copy"].exists, "실패했는데 꺼진 링크 버튼만 보임")
+        XCTAssertFalse(app.staticTexts["아직 팔로우하는 사람이 없어요"].exists, "실패를 빈 목록으로 보임")
+        attach("invite-sheet-failed")
+
+        retry.tap()
+        let copy = app.buttons["roomInvite.copy"]
+        XCTAssertTrue(copy.waitForExistence(timeout: 8), "다시 시도해도 링크 버튼이 나오지 않음")
+        XCTAssertTrue(retry.waitForExistence(timeout: 8), "팔로잉을 못 불러왔는데 다시 시도가 없음")
+        XCTAssertFalse(app.staticTexts["아직 팔로우하는 사람이 없어요"].exists, "팔로잉 조회 실패를 빈 목록으로 보임")
+        XCTAssertTrue(copy.isEnabled, "링크는 불러왔는데 버튼이 꺼져 있음")
+        attach("invite-sheet-list-failed")
+
+        retry.tap()
+        XCTAssertTrue(
+            app.buttons["roomInvite.person.haneul"].waitForExistence(timeout: 8), "다시 시도해도 팔로잉이 나오지 않음")
+        XCTAssertFalse(retry.exists, "다 불러왔는데 다시 시도가 남아 있음")
+    }
 }

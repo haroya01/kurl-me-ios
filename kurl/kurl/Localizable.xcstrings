@@ -44667,6 +44667,34 @@
         }
       }
     },
+    "새 링크를 만들지 못했어요": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't make a new link"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "नया लिंक नहीं बन सका"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新しいリンクを作成できませんでした"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Không tạo được liên kết mới"
+          }
+        }
+      }
+    },
     "새 방 만들기": {
       "localizations": {
         "en": {

@@ -13,6 +13,7 @@ struct RoomInviteSheet: View {
     @State private var sending = false
     @State private var failed: String?
     @State private var invite: RoomInvite?
+    @State private var loadFailure: String?
     @State private var showsLink = false
     @State private var copied = 0
     @Environment(\.dismiss) private var dismiss
@@ -21,10 +22,16 @@ struct RoomInviteSheet: View {
     var body: some View {
         NavigationStack {
             ReadingColumn(spacing: 0, background: Palette.readingBg) {
-                linkActions
-                    .padding(.top, 8)
-                    .padding(.bottom, 14)
-                RoomPeoplePicker(picked: $picked, query: query, memberIds: memberIds, invited: invited)
+                if let loadFailure {
+                    ErrorState(message: loadFailure) { Task { await load() } }
+                        .padding(.top, 20)
+                        .accessibilityIdentifier("roomInvite.failed")
+                } else {
+                    linkActions
+                        .padding(.top, 8)
+                        .padding(.bottom, 14)
+                    RoomPeoplePicker(picked: $picked, query: query, memberIds: memberIds, invited: invited)
+                }
             }
             .animation(reduceMotion ? nil : Motion.move, value: picked)
             .searchable(
@@ -55,8 +62,7 @@ struct RoomInviteSheet: View {
                     .accessibilityIdentifier("roomInvite.send")
                 }
             }
-            .task { await loadInvited() }
-            .task { await loadLink() }
+            .task { await load() }
             .sheet(isPresented: $showsLink) {
                 if let invite {
                     RoomLinkSheet(roomId: roomId, roomName: roomName, invite: invite) { self.invite = $0 }
@@ -72,6 +78,7 @@ struct RoomInviteSheet: View {
             }
             .sensoryFeedback(.success, trigger: copied)
         }
+        .modifier(ToastHost())
         .onAppear {
             if picked.isEmpty {
                 picked = preselected
@@ -127,22 +134,26 @@ struct RoomInviteSheet: View {
             .contentShape(Capsule())
     }
 
-    private func loadInvited() async {
-        if let waiting = try? await RoomAPI.invitees(roomId) {
-            invited = Set(waiting.map(\.id))
+    private func load() async {
+        loadFailure = nil
+        do {
+            async let waiting = RoomAPI.invitees(roomId)
+            async let link = liveLink()
+            invited = Set(try await waiting.map(\.id))
             picked.removeAll { invited.contains($0.id) }
-        }
-    }
-
-    private func loadLink() async {
-        if let live = try? await RoomAPI.invites(roomId).first(where: { !$0.disabled }) {
-            invite = live
-        } else {
-            invite = try? await RoomAPI.invite(roomId)
+            invite = try await link
+        } catch {
+            if !error.isCancellation { loadFailure = error.localizedDescription }
+            return
         }
         #if DEBUG
         if Config.launchValue(after: "--room-sheet") == "invite-qr" { showsLink = true }
         #endif
+    }
+
+    private func liveLink() async throws -> RoomInvite {
+        if let live = try await RoomAPI.invites(roomId).first(where: { !$0.disabled }) { return live }
+        return try await RoomAPI.invite(roomId)
     }
 
     private func send() async {
@@ -277,6 +288,7 @@ struct RoomLinkSheet: View {
             }
             .sensoryFeedback(.success, trigger: copied)
         }
+        .modifier(ToastHost())
         .presentationDetents([.large])
     }
 
@@ -312,13 +324,16 @@ struct RoomLinkSheet: View {
     private func make() async {
         making = true
         defer { making = false }
-        if let next = try? await RoomAPI.invite(
-            roomId,
-            maxUses: limit == 0 ? nil : limit,
-            expiresIn: expiry == 0 ? nil : Int64(expiry) * 86_400,
-            approval: approval) {
+        do {
+            let next = try await RoomAPI.invite(
+                roomId,
+                maxUses: limit == 0 ? nil : limit,
+                expiresIn: expiry == 0 ? nil : Int64(expiry) * 86_400,
+                approval: approval)
             invite = next
             onChange(next)
+        } catch {
+            ToastCenter.shared.show(String(localized: "새 링크를 만들지 못했어요"))
         }
     }
 }

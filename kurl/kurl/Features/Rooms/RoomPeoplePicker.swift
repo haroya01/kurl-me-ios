@@ -32,8 +32,11 @@ struct RoomPeoplePicker: View {
 
     @State private var source: Source = .following
     @State private var lists: [Source: [RoomCandidate]] = [:]
+    @State private var listFailures: [Source: String] = [:]
     @State private var matches: [RoomCandidate] = []
     @State private var searching = false
+    @State private var searchFailure: String?
+    @State private var searchRetries = 0
 
     var body: some View {
         if !picked.isEmpty {
@@ -42,8 +45,16 @@ struct RoomPeoplePicker: View {
                 .transition(.opacity.combined(with: .move(edge: .top)))
         }
         if PeopleAPI.isSearchable(query) {
-            rows(matches, empty: searching ? nil : "찾는 사람이 없어요")
-                .task(id: query) { await search() }
+            Group {
+                if let searchFailure {
+                    ErrorState(message: searchFailure) { searchRetries += 1 }
+                        .padding(.top, 20)
+                        .accessibilityIdentifier("roomInvite.searchFailed")
+                } else {
+                    rows(matches, empty: searching ? nil : "찾는 사람이 없어요")
+                }
+            }
+            .task(id: "\(query)#\(searchRetries)") { await search() }
         } else {
             ContentTabBar(
                 tabs: Source.allCases, selection: $source, label: \.title,
@@ -53,6 +64,10 @@ struct RoomPeoplePicker: View {
             Group {
                 if let list = lists[source] {
                     rows(list, empty: source == .following ? "아직 팔로우하는 사람이 없어요" : "아직 팔로워가 없어요")
+                } else if let failure = listFailures[source] {
+                    ErrorState(message: failure) { Task { await loadList(source) } }
+                        .padding(.top, 20)
+                        .accessibilityIdentifier("roomInvite.listFailed")
                 } else {
                     KurlLoadingMark().frame(maxWidth: .infinity, minHeight: 200)
                 }
@@ -166,12 +181,23 @@ struct RoomPeoplePicker: View {
     }
 
     private func loadList(_ source: Source) async {
-        guard lists[source] == nil, let me = AuthStore.shared.me?.username else { return }
-        let page = source == .following
-            ? try? await FollowListsAPI.following(username: me, size: 50)
-            : try? await FollowListsAPI.followers(username: me, size: 50)
-        lists[source] = (page?.localUsers ?? []).map {
-            RoomCandidate(id: $0.id, username: $0.username, displayName: nil, avatarUrl: $0.avatarUrl)
+        guard lists[source] == nil else { return }
+        listFailures[source] = nil
+        if AuthStore.shared.me == nil { await AuthStore.shared.loadMe() }
+        guard let me = AuthStore.shared.me?.username else {
+            if !Task.isCancelled { listFailures[source] = "" }
+            return
+        }
+        do {
+            let page = source == .following
+                ? try await FollowListsAPI.following(username: me, size: 50)
+                : try await FollowListsAPI.followers(username: me, size: 50)
+            lists[source] = page.localUsers.map {
+                RoomCandidate(id: $0.id, username: $0.username, displayName: nil, avatarUrl: $0.avatarUrl)
+            }
+        } catch {
+            if !error.isCancellation { listFailures[source] = error.localizedDescription }
+            return
         }
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("--room-pick"), picked.isEmpty {
@@ -187,14 +213,21 @@ struct RoomPeoplePicker: View {
             return
         }
         searching = true
+        searchFailure = nil
         try? await Task.sleep(for: .milliseconds(280))
         guard !Task.isCancelled else { return }
-        let page = try? await PeopleAPI.search(query)
-        guard !Task.isCancelled else { return }
-        matches = (page?.items ?? []).compactMap { match in
-            match.userId.map {
-                RoomCandidate(id: $0, username: match.username, displayName: match.displayName, avatarUrl: match.avatarUrl)
+        do {
+            let page = try await PeopleAPI.search(query)
+            guard !Task.isCancelled else { return }
+            matches = page.items.compactMap { match in
+                match.userId.map {
+                    RoomCandidate(id: $0, username: match.username, displayName: match.displayName, avatarUrl: match.avatarUrl)
+                }
             }
+        } catch {
+            guard !Task.isCancelled, !error.isCancellation else { return }
+            matches = []
+            searchFailure = error.localizedDescription
         }
         searching = false
     }

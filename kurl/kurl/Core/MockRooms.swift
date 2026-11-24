@@ -321,7 +321,15 @@ enum MockRooms {
 
     // MARK: 초대 링크
 
+    /// `--mock-fail-room-invite` — 초대 시트가 여는 조회(링크, 팔로잉)가 처음 한 번씩 실패한다.
+    private static var failing: Set<String> =
+        ProcessInfo.processInfo.arguments.contains("--mock-fail-room-invite") ? ["invites", "following"] : []
+
     static func inviteRoutes(parts: [String], method: String) throws -> Data? {
+        if method == "GET", let last = parts.last, parts.first == "rooms" || parts.first == "users",
+           failing.remove(last) != nil {
+            throw APIError.transport(URLError(.timedOut))
+        }
         if method == "GET", parts.count == 3, parts[0] == "public", parts[1] == "room-invites" {
             return json(try landing(parts[2]))
         }
