@@ -49,7 +49,6 @@ struct RoomPeoplePicker: View {
                 if let searchFailure {
                     ErrorState(message: searchFailure) { searchRetries += 1 }
                         .padding(.top, 20)
-                        .accessibilityIdentifier("roomInvite.searchFailed")
                 } else {
                     rows(matches, empty: searching ? nil : "찾는 사람이 없어요")
                 }
@@ -67,7 +66,6 @@ struct RoomPeoplePicker: View {
                 } else if let failure = listFailures[source] {
                     ErrorState(message: failure) { Task { await loadList(source) } }
                         .padding(.top, 20)
-                        .accessibilityIdentifier("roomInvite.listFailed")
                 } else {
                     KurlLoadingMark().frame(maxWidth: .infinity, minHeight: 200)
                 }

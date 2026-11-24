@@ -25,7 +25,6 @@ struct RoomInviteSheet: View {
                 if let loadFailure {
                     ErrorState(message: loadFailure) { Task { await load() } }
                         .padding(.top, 20)
-                        .accessibilityIdentifier("roomInvite.failed")
                 } else {
                     linkActions
                         .padding(.top, 8)

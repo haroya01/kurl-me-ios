@@ -348,6 +348,7 @@ struct JoinByLinkSheet: View {
     @State private var text = ""
     @State private var unreadable = false
     @State private var path: [InviteCode] = []
+    @FocusState private var focused: Bool
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
 
@@ -362,6 +363,10 @@ struct JoinByLinkSheet: View {
                     TextField("초대 링크나 코드", text: $text)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
+                        .keyboardType(.URL)
+                        .submitLabel(.go)
+                        .focused($focused)
+                        .onSubmit(open)
                         .accessibilityIdentifier("roomJoin.field")
                 } footer: {
                     if unreadable {
@@ -387,13 +392,16 @@ struct JoinByLinkSheet: View {
                 }
             }
             .onChange(of: text) { unreadable = false }
+            .onAppear { focused = true }
         }
         .presentationDetents([.medium])
     }
 
     private func open() {
+        guard !text.trimmingCharacters(in: .whitespaces).isEmpty else { return }
         switch InviteEntry(pasted: text) {
         case .code(let code):
+            focused = false
             path = [InviteCode(value: code)]
         case .web(let url):
             openURL(url)

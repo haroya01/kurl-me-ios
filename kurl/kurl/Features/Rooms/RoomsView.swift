@@ -83,6 +83,7 @@ struct RoomsView: View {
                     #if DEBUG
                     if Config.launchValue(after: "--room-sheet") == "create" { creating = CreateRoomRequest(friends: []) }
                     if Config.launchValue(after: "--room-sheet") == "quick" { quickCreating = true }
+                    if Config.launchValue(after: "--room-sheet") == "join" { joining = true }
                     if let id = Config.launchValue(after: "--room").flatMap(Int64.init) {
                         try? await Task.sleep(for: .milliseconds(800))
                         router.open(id)

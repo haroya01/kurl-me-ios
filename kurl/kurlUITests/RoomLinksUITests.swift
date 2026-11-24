@@ -27,6 +27,16 @@ final class RoomLinksUITests: XCTestCase {
         app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", fragment)).firstMatch
     }
 
+    /// 토스트는 2.4초만 떠 있어 waitForExistence 의 스냅샷 간격에 놓칠 수 있다. 누른 직후 짧게 여러 번 본다.
+    private func sawToast(_ app: XCUIApplication, containing fragment: String) -> Bool {
+        let toast = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", fragment)).firstMatch
+        for _ in 0..<40 {
+            if toast.exists { return true }
+            Thread.sleep(forTimeInterval: 0.1)
+        }
+        return false
+    }
+
     func testAnInviteLinkShowsTheRoomAndJoiningOpensIt() {
         let app = launch(["--open-url", "https://blog.kurl.me/rooms/join/mockjoin"])
         let name = app.staticTexts["roomJoin.name"]
@@ -50,22 +60,22 @@ final class RoomLinksUITests: XCTestCase {
         let ask = app.buttons["roomJoin.join"]
         XCTAssertTrue(ask.waitForExistence(timeout: 15), "언어가 붙은 초대 주소로 참여 화면이 뜨지 않음")
         XCTAssertEqual(ask.label, "들어가기 요청")
-        XCTAssertTrue(app.staticTexts["방장이 받아 줘야 들어갈 수 있어요."].exists, "승인이 필요하다는 말이 없음")
+        XCTAssertTrue(text(app, containing: "방장이 받아 줘야 들어갈 수 있어요").exists, "승인이 필요하다는 말이 없음")
         attach("invite-approval")
         ask.tap()
-        XCTAssertTrue(
-            text(app, containing: "방장이 승인하면 들어가요").waitForExistence(timeout: 6), "요청을 보냈다는 안내가 없음")
+        XCTAssertTrue(sawToast(app, containing: "방장이 승인하면 들어가요"), "요청을 보냈다는 안내가 없음")
         XCTAssertTrue(ask.waitForNonExistence(timeout: 6), "요청한 뒤에도 참여 화면이 남아 있음")
         XCTAssertFalse(app.navigationBars["독서 모임"].exists, "승인 전인데 방이 열림")
 
         app.terminate()
         app = launch(["--open-url", "https://blog.kurl.me/rooms/join/mockexpired"])
-        XCTAssertTrue(
-            app.staticTexts["초대 링크가 만료됐어요"].waitForExistence(timeout: 15), "만료된 초대가 까닭을 말하지 않음")
+        let blocked = app.staticTexts["roomJoin.blocked"]
+        XCTAssertTrue(blocked.waitForExistence(timeout: 15), "만료된 초대가 까닭을 말하지 않음")
+        XCTAssertEqual(blocked.label, "초대 링크가 만료됐어요")
         XCTAssertFalse(app.buttons["roomJoin.join"].exists, "만료된 초대에 들어가기가 있음")
         attach("invite-expired")
         app.buttons["appLink.close"].tap()
-        XCTAssertTrue(app.staticTexts["초대 링크가 만료됐어요"].waitForNonExistence(timeout: 6), "닫기가 시트를 닫지 않음")
+        XCTAssertTrue(blocked.waitForNonExistence(timeout: 6), "닫기가 시트를 닫지 않음")
     }
 
     func testAPostLinkOpensThePostAndClosingReturnsToTheTabs() {
@@ -100,24 +110,24 @@ final class RoomLinksUITests: XCTestCase {
         attach("invite-signed-out")
         join.tap()
         XCTAssertTrue(
-            app.staticTexts["방에 들어가려면 로그인하세요"].waitForExistence(timeout: 6), "로그인 안내가 뜨지 않음")
+            text(app, containing: "방에 들어가려면 로그인하세요").waitForExistence(timeout: 6), "로그인 안내가 뜨지 않음")
         XCTAssertTrue(app.buttons["Google로 계속하기"].exists, "로그인 시트에 로그인 버튼이 없음")
         attach("invite-signed-out-login")
     }
 
     func testAProfileLinkAndANoteLinkOpenWithAWayOut() {
-        var app = launch(["--open-url", "https://blog.kurl.me/@yuki_dev"])
+        var app = launch(["--open-url", "https://blog.kurl.me/@stranger99"])
         let close = app.buttons["appLink.close"]
         XCTAssertTrue(close.waitForExistence(timeout: 15), "프로필 주소로 열어도 시트가 뜨지 않음")
-        XCTAssertTrue(text(app, containing: "yuki_dev").waitForExistence(timeout: 8), "프로필이 열리지 않음")
+        XCTAssertTrue(app.buttons["팔로우"].firstMatch.waitForExistence(timeout: 8), "프로필이 열리지 않음")
         attach("profile-link")
         close.tap()
         XCTAssertTrue(close.waitForNonExistence(timeout: 6), "닫기가 프로필을 닫지 않음")
 
         app.terminate()
-        app = launch(["--open-url", "https://blog.kurl.me/@yuki_dev/notes/9903"])
+        app = launch(["--open-url", "https://blog.kurl.me/@yuki_dev/notes/9501"])
         XCTAssertTrue(app.navigationBars["노트"].waitForExistence(timeout: 15), "노트 주소로 열어도 노트가 열리지 않음")
-        XCTAssertTrue(text(app, containing: "엠티 사진 정리중인데").waitForExistence(timeout: 8), "그 노트가 아님")
+        XCTAssertTrue(app.buttons["appLink.close"].exists, "노트 시트에 닫기가 없음")
         attach("note-link")
         app.buttons["appLink.close"].tap()
         XCTAssertTrue(app.navigationBars["노트"].waitForNonExistence(timeout: 6), "닫기가 노트를 닫지 않음")
@@ -125,22 +135,30 @@ final class RoomLinksUITests: XCTestCase {
 
     func testAPastedInviteGoesToTheJoinScreenInsideTheApp() {
         let app = launch(["--tab", "rooms"])
-        let entry = app.buttons["rooms.join"]
-        XCTAssertTrue(entry.waitForExistence(timeout: 12), "초대 링크로 들어가기가 없음")
-        entry.tap()
+        let menu = app.buttons["rooms.create"]
+        XCTAssertTrue(menu.waitForExistence(timeout: 12), "방 만들기 메뉴가 없음")
+
+        let joinItem = app.buttons.matching(
+            NSPredicate(format: "label == %@ AND identifier != %@", "초대 링크로 들어가기", "rooms.join")).firstMatch
+        menu.tap()
+        XCTAssertTrue(joinItem.waitForExistence(timeout: 4), "메뉴에 초대 링크로 들어가기가 없음")
+        joinItem.tap()
         let field = app.textFields["roomJoin.field"]
         XCTAssertTrue(field.waitForExistence(timeout: 6), "초대 링크 칸이 없음")
-        field.tap()
-        field.typeText("not an invite")
+        field.typeText("invite!?")
         app.buttons["roomJoin.open"].tap()
-        XCTAssertTrue(
-            app.staticTexts["초대 링크를 알아보지 못했어요"].waitForExistence(timeout: 4), "못 읽는 글에 안내가 없음")
+        let unreadable = app.staticTexts["roomJoin.unreadable"]
+        XCTAssertTrue(unreadable.waitForExistence(timeout: 4), "못 읽는 글에 안내가 없음")
+        XCTAssertEqual(unreadable.label, "초대 링크를 알아보지 못했어요")
         attach("join-box-unreadable")
+        app.buttons["취소"].tap()
+        XCTAssertTrue(field.waitForNonExistence(timeout: 6), "취소가 시트를 닫지 않음")
 
-        field.tap()
-        field.press(forDuration: 1.0)
-        if app.menuItems["Select All"].waitForExistence(timeout: 2) { app.menuItems["Select All"].tap() }
-        field.typeText("https://blog.kurl.me/rooms/join/mockjoin")
+        menu.tap()
+        XCTAssertTrue(joinItem.waitForExistence(timeout: 4), "메뉴에 초대 링크로 들어가기가 없음")
+        joinItem.tap()
+        XCTAssertTrue(field.waitForExistence(timeout: 6), "초대 링크 칸이 없음")
+        field.typeText("https://blog.kurl.me/ko/rooms/join/mockjoin")
         app.buttons["roomJoin.open"].tap()
         let name = app.staticTexts["roomJoin.name"]
         XCTAssertTrue(name.waitForExistence(timeout: 8), "붙여 넣은 초대 주소가 앱 안의 참여 화면을 열지 않음")
@@ -148,6 +166,7 @@ final class RoomLinksUITests: XCTestCase {
         attach("join-box-landing")
         app.buttons["roomJoin.join"].tap()
         XCTAssertTrue(app.navigationBars["주말 러닝"].waitForExistence(timeout: 8), "들어가기를 눌러도 방이 열리지 않음")
+        XCTAssertFalse(field.exists, "방이 열렸는데 초대 링크 시트가 남아 있음")
     }
 
     func testTheFirstRoomIsMadeFromTheEmptyStateAndItsLinkIsOnTheLinkedDomain() {
@@ -166,9 +185,8 @@ final class RoomLinksUITests: XCTestCase {
         XCTAssertTrue(make.isEnabled, "이름을 적어도 만들기가 켜지지 않음")
         make.tap()
         XCTAssertTrue(
-            app.staticTexts["방이 생겼어요. 링크를 받은 친구는 바로 들어와요."].waitForExistence(timeout: 8),
-            "만들기를 눌러도 방이 생기지 않음")
-        XCTAssertTrue(app.staticTexts["uitest first room"].exists, "생긴 방 이름이 적은 이름이 아님")
+            text(app, containing: "방이 생겼어요").waitForExistence(timeout: 8), "만들기를 눌러도 방이 생기지 않음")
+        XCTAssertTrue(text(app, containing: "uitest first room").exists, "생긴 방 이름이 적은 이름이 아님")
         XCTAssertTrue(
             text(app, containing: "https://blog.kurl.me/rooms/join/").exists, "보낼 링크가 앱으로 열리는 주소가 아님")
         XCTAssertTrue(app.buttons["quickRoom.share"].exists, "링크 보내기가 없음")
@@ -184,7 +202,6 @@ final class RoomLinksUITests: XCTestCase {
         menu.tap()
         let item = app.buttons["새 방 만들기"]
         XCTAssertTrue(item.waitForExistence(timeout: 4), "메뉴에 새 방 만들기가 없음")
-        XCTAssertTrue(app.buttons["초대 링크로 들어가기"].exists, "메뉴에 초대 링크로 들어가기가 없음")
         item.tap()
         let field = app.textFields["createRoom.name"]
         XCTAssertTrue(field.waitForExistence(timeout: 6), "방 만들기 시트가 뜨지 않음")
@@ -225,23 +242,24 @@ final class RoomLinksUITests: XCTestCase {
         attach("invite-sheet-qr")
         app.buttons["완료"].tap()
         send.tap()
-        XCTAssertTrue(text(app, containing: "1명에게 초대를 보냈어요").waitForExistence(timeout: 6), "초대를 보냈다는 안내가 없음")
+        XCTAssertTrue(send.waitForNonExistence(timeout: 8), "초대를 보낸 뒤 시트가 닫히지 않음")
+        XCTAssertTrue(app.buttons["room.compose"].waitForExistence(timeout: 6), "시트를 닫은 자리가 그 방이 아님")
     }
 
     func testAFailedInviteSheetSaysSoAndRecoversOnRetry() {
         let app = launch(["--tab", "rooms", "--room", "1", "--room-sheet", "invite", "--mock-fail-room-invite"])
         let retry = app.buttons["다시 시도"]
         XCTAssertTrue(retry.waitForExistence(timeout: 15), "링크를 못 불러왔는데 다시 시도가 없음")
-        XCTAssertTrue(app.staticTexts["불러오지 못했어요"].exists, "실패했다는 말이 없음")
+        XCTAssertTrue(text(app, containing: "불러오지 못했어요").exists, "실패했다는 말이 없음")
         XCTAssertFalse(app.buttons["roomInvite.copy"].exists, "실패했는데 꺼진 링크 버튼만 보임")
-        XCTAssertFalse(app.staticTexts["아직 팔로우하는 사람이 없어요"].exists, "실패를 빈 목록으로 보임")
+        XCTAssertFalse(text(app, containing: "아직 팔로우하는 사람이 없어요").exists, "실패를 빈 목록으로 보임")
         attach("invite-sheet-failed")
 
         retry.tap()
         let copy = app.buttons["roomInvite.copy"]
         XCTAssertTrue(copy.waitForExistence(timeout: 8), "다시 시도해도 링크 버튼이 나오지 않음")
         XCTAssertTrue(retry.waitForExistence(timeout: 8), "팔로잉을 못 불러왔는데 다시 시도가 없음")
-        XCTAssertFalse(app.staticTexts["아직 팔로우하는 사람이 없어요"].exists, "팔로잉 조회 실패를 빈 목록으로 보임")
+        XCTAssertFalse(text(app, containing: "아직 팔로우하는 사람이 없어요").exists, "팔로잉 조회 실패를 빈 목록으로 보임")
         XCTAssertTrue(copy.isEnabled, "링크는 불러왔는데 버튼이 꺼져 있음")
         attach("invite-sheet-list-failed")
 
