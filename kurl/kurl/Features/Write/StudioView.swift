@@ -606,13 +606,6 @@ struct StudioView: View {
     }
 }
 
-/// 에디터의 발행된 글 미리보기로 띄울 라이브 글 참조 — navigationDestination(item:) 키.
-struct PublishedRef: Hashable, Identifiable {
-    let username: String
-    let slug: String
-    var id: String { "\(username)/\(slug)" }
-}
-
 /// 스튜디오 3분면 — 웹 /write 의 글·시리즈·분석을 그대로 옮긴 구도.
 enum StudioSection: String, CaseIterable, Identifiable {
     case posts
