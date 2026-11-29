@@ -230,6 +230,38 @@ final class LossyListDecodingTests: XCTestCase {
         XCTAssertEqual(authors.map(\.author.username), ["a", "b"])
     }
 
+    func testARoomKeepsItsOtherMembersWhenOneHasNoUsername() throws {
+        let room = try decode(RoomDetail.self, """
+            {"id":7,"name":"주말 등산","role":"OWNER","approvalRequired":false,"hiddenFromFeed":false,"memberCount":3,
+             "members":[{"id":1,"username":"honggildong","displayName":null,"avatarUrl":null,"role":"OWNER"},
+                        {"id":49,"username":null,"displayName":null,"avatarUrl":null,"role":"MEMBER"},
+                        {"id":2,"username":"minji","displayName":"민지","avatarUrl":null,"role":"MEMBER"}]}
+            """)
+
+        XCTAssertEqual(room.members.map(\.username), ["honggildong", "minji"])
+        XCTAssertEqual(room.memberCount, 3)
+    }
+
+    func testTheRoomListKeepsARoomWhoseFaceOrLastAuthorHasNoUsername() throws {
+        let rooms = try decode(LossyArray<RoomListItem>.self, """
+            [{"id":7,"name":"주말 등산","memberCount":3,"role":"OWNER","hiddenFromFeed":false,"unreadCount":2,
+              "lastActivityAt":"2026-11-28T07:27:00Z",
+              "lastNote":{"id":90,"excerpt":"토요일 9시","author":{"id":49,"username":null,"displayName":null,"avatarUrl":null},
+                          "createdAt":"2026-11-28T07:27:00Z"},
+              "faces":[{"id":49,"username":null,"displayName":null,"avatarUrl":null},
+                       {"id":2,"username":"minji","displayName":"민지","avatarUrl":null}],
+              "pinned":true},
+             {"id":8,"name":"독서","memberCount":2,"role":"MEMBER","hiddenFromFeed":false,"unreadCount":0,
+              "lastActivityAt":null,"lastNote":null}]
+            """).wrappedValue
+
+        XCTAssertEqual(rooms.map(\.id), [7, 8])
+        XCTAssertNil(rooms[0].lastNote)
+        XCTAssertEqual(rooms[0].faces?.map(\.username), ["minji"])
+        XCTAssertEqual(rooms[0].pinned, true)
+        XCTAssertNil(rooms[1].faces)
+    }
+
     func testAPageThatIsNotAListStillFails() {
         XCTAssertThrowsError(try decode(PublicFeedView.self, #"{"items":null,"page":0,"size":20,"hasNext":false}"#))
         XCTAssertThrowsError(try decode(PublicFeedView.self, #"{"page":0,"size":20,"hasNext":false}"#))
