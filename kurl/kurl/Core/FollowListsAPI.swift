@@ -71,7 +71,7 @@ enum FollowListItem: Decodable, Identifiable, Hashable {
 }
 
 struct FollowListPage: Decodable {
-    let items: [FollowListItem]
+    @LossyArray var items: [FollowListItem]
     let page: Int
     let size: Int
     let hasNext: Bool

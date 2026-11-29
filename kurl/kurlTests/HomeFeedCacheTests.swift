@@ -189,3 +189,49 @@ final class HomeFeedCacheTests: XCTestCase {
         guard case .loaded = model.phase else { return XCTFail("offline with a saved page still shows it") }
     }
 }
+
+final class LossyListDecodingTests: XCTestCase {
+    private func post(_ id: Int, username: String?) -> String {
+        let name = username.map { "\"\($0)\"" } ?? "null"
+        return #"{"id":\#(id),"author":{"id":\#(id + 40),"username":\#(name),"bio":null,"avatarUrl":null},"slug":"p\#(id)","title":"글 \#(id)","excerpt":null,"ogImageUrl":null,"languageTag":"ko","tags":["Java"],"publishedAt":"2026-11-28T07:27:00Z","viewCount":3,"likeCount":5}"#
+    }
+
+    private func decode<T: Decodable>(_ type: T.Type, _ json: String) throws -> T {
+        try JSONDecoder.blog.decode(type, from: Data(json.utf8))
+    }
+
+    func testAFeedPageDropsOnlyTheRowWhoseAuthorHasNoUsername() throws {
+        let page = try decode(PublicFeedView.self, """
+            {"items":[\(post(159, username: "eunseong")),\(post(160, username: nil)),\(post(161, username: "honggildong"))],
+             "page":0,"size":20,"hasNext":true}
+            """)
+
+        XCTAssertEqual(page.items.map(\.id), [159, 161])
+        XCTAssertTrue(page.hasNext)
+    }
+
+    func testTheHomeFeedDropsOnlyTheRowWhoseAuthorHasNoUsername() throws {
+        let batch = try decode(HomeFeedBatch.self, """
+            {"items":[{"kind":"post","post":\(post(1, username: "a"))},{"kind":"post","post":\(post(160, username: nil))},
+                      {"kind":"post","post":\(post(2, username: "b"))}],"next":"1.1"}
+            """)
+
+        XCTAssertEqual(batch.items.map(\.id), ["post-1", "post-2"])
+        XCTAssertEqual(batch.next, "1.1")
+    }
+
+    func testSuggestedAuthorsDropOnlyTheOneWithoutAUsername() throws {
+        let authors = try decode(LossyArray<SuggestedAuthor>.self, """
+            [{"author":{"id":1,"username":"a","bio":null,"avatarUrl":null},"postCount":3},
+             {"author":{"id":49,"username":null,"bio":null,"avatarUrl":null},"postCount":1},
+             {"author":{"id":2,"username":"b","bio":null,"avatarUrl":null},"postCount":2}]
+            """).wrappedValue
+
+        XCTAssertEqual(authors.map(\.author.username), ["a", "b"])
+    }
+
+    func testAPageThatIsNotAListStillFails() {
+        XCTAssertThrowsError(try decode(PublicFeedView.self, #"{"items":null,"page":0,"size":20,"hasNext":false}"#))
+        XCTAssertThrowsError(try decode(PublicFeedView.self, #"{"page":0,"size":20,"hasNext":false}"#))
+    }
+}

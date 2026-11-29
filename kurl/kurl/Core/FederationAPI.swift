@@ -58,7 +58,7 @@ struct ServerBlock: Decodable, Identifiable, Hashable {
 }
 
 struct RemoteAccountPage: Decodable {
-    let items: [RemoteAccount]
+    @LossyArray var items: [RemoteAccount]
 }
 
 struct RemoteMute: Decodable, Identifiable, Hashable {
@@ -289,7 +289,9 @@ enum FederationAPI {
 
     static func following(page: Int = 0) async throws -> [RemoteAccount] {
         try await client.get(
-            "/federation/following", query: ["page": String(page), "size": "30"], authenticated: true)
+            "/federation/following", query: ["page": String(page), "size": "30"],
+            as: LossyArray<RemoteAccount>.self, authenticated: true
+        ).wrappedValue
     }
 
     static func domainBlocks() async throws -> [DomainBlock] {

@@ -43,7 +43,7 @@ enum NotificationsAPI {
 }
 
 struct NotificationsPage: Decodable {
-    let items: [AppNotification]
+    @LossyArray var items: [AppNotification]
     let nextCursor: Int64?
     let hasMore: Bool
 }

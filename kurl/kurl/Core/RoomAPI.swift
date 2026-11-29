@@ -132,7 +132,7 @@ enum RoomAPI {
     static var client = APIClient.shared
 
     static func mine() async throws -> [RoomListItem] {
-        try await client.get("/rooms", authenticated: true)
+        try await client.get("/rooms", as: LossyArray<RoomListItem>.self, authenticated: true).wrappedValue
     }
 
     static func create(name: String) async throws -> RoomDetail {
@@ -231,7 +231,9 @@ enum RoomAPI {
     }
 
     static func invitations() async throws -> [RoomInvitation] {
-        try await client.get("/rooms/invitations", authenticated: true)
+        try await client.get(
+            "/rooms/invitations", as: LossyArray<RoomInvitation>.self, authenticated: true
+        ).wrappedValue
     }
 
     static func accept(_ roomId: Int64) async throws -> RoomJoined {

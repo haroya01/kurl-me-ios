@@ -26,7 +26,7 @@ struct PersonMatch: Decodable, Identifiable, Hashable {
 }
 
 struct PeoplePage: Decodable {
-    let items: [PersonMatch]
+    @LossyArray var items: [PersonMatch]
     let page: Int
     let size: Int
     let hasNext: Bool

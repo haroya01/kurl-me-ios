@@ -68,7 +68,7 @@ struct FeedItem: Decodable, Hashable, Identifiable {
 }
 
 struct PublicFeedView: Decodable {
-    let items: [FeedItem]
+    @LossyArray var items: [FeedItem]
     let page: Int
     let size: Int
     let hasNext: Bool
@@ -513,7 +513,7 @@ struct TagCount: Decodable, Identifiable {
 struct TrendingTagSection: Decodable, Identifiable {
     let tag: String
     let postCount: Int64
-    let posts: [FeedItem]
+    @LossyArray var posts: [FeedItem]
 
     var id: String { tag }
 }
