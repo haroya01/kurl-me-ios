@@ -22,8 +22,6 @@ struct AnalyticsView: View {
     @State private var series: [SeriesAnalyticsRow] = []
     @State private var days = 30
     @State private var loadGeneration = 0
-    @State private var selectedPost: TopPostView?
-    @State private var selectedSeries: SeriesAnalyticsRow?
 
     var body: some View {
         if embedded {
@@ -51,12 +49,6 @@ struct AnalyticsView: View {
             case .loaded(let overview):
                 content(overview)
             }
-        }
-        .navigationDestination(item: $selectedPost) { post in
-            PostAnalyticsView(post: post)
-        }
-        .navigationDestination(item: $selectedSeries) { row in
-            SeriesAnalyticsDetailView(seriesId: row.seriesId, seriesTitle: row.title)
         }
         .task { await load() }
         .refreshable { await load() }
@@ -242,9 +234,7 @@ struct AnalyticsView: View {
 
             ForEach(Array(performance.items.enumerated()), id: \.element.id) { index, row in
                 // 행 탭 = 그 글의 facet — "이 글이 어디서 얼마나 읽혔나"로 들어가는 문.
-                Button {
-                    selectedPost = row
-                } label: {
+                NavigationLink(value: Route.account(.postAnalytics(row))) {
                     // 정규 "글 행" 언어 — 순위 숫자 column 을 빼고(순서·지표값이 곧 순위)
                     // 제목 18 + 메타 카운트로 스튜디오·작가 목록과 한 결.
                     HStack(alignment: .top, spacing: 14) {
@@ -303,9 +293,7 @@ struct AnalyticsView: View {
                 .padding(.bottom, 4)
             ForEach(Array(series.enumerated()), id: \.element.id) { index, row in
                 // 행 탭 = 시리즈 facet — 구독자 추이 + 회차별 완주 funnel 로 들어가는 문.
-                Button {
-                    selectedSeries = row
-                } label: {
+                NavigationLink(value: Route.account(.seriesAnalytics(id: row.seriesId, title: row.title))) {
                     HStack(alignment: .top, spacing: 14) {
                         VStack(alignment: .leading, spacing: 3) {
                             Text(row.title)

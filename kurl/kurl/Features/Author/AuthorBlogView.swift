@@ -58,6 +58,9 @@ struct AuthorBlogView: View {
         return author.id == myId
     }
     private var ownerToolsShown: Bool { showsOwnerTools && isOwnAuthor }
+    private var followerAdjust: Int64 {
+        (following ? 1 : 0) - (followStatus?.following == true ? 1 : 0)
+    }
 
     private var ownerTools: some View {
         (dynamicTypeSize.isAccessibilitySize
@@ -71,9 +74,7 @@ struct AuthorBlogView: View {
             .buttonStyle(.plain)
             .glassCapsule(prominent: false)
             .accessibilityIdentifier("account.studio")
-            NavigationLink {
-                LibraryView()
-            } label: {
+            NavigationLink(value: Route.account(.library)) {
                 ownerToolLabel("서재")
             }
             .buttonStyle(.plain)
@@ -343,7 +344,9 @@ struct AuthorBlogView: View {
                             Task { await loadRepostVisibility() }
                         }
                     }
-                    FollowCountsLink(username: view.author.username, initialStatus: followStatus, showsCounts: false)
+                    FollowCountsLink(
+                        username: view.author.username, initialStatus: followStatus, removedWhenHidden: true,
+                        followerAdjust: followerAdjust)
                 }
                 if !ownerToolsShown {
                     NavigationLink(value: Route.businessCard(username: username)) {
@@ -422,7 +425,7 @@ struct AuthorBlogView: View {
                 FeedPlaceholder(
                     title: "아직 발행한 글이 없어요",
                     actionTitle: "피드에서 읽을 글 찾기",
-                    action: { TabRouter.shared.selection = TabRouter.homeTab }
+                    action: { TabRouter.shared.switchTo(TabRouter.homeTab, reduceMotion: reduceMotion) }
                 )
                 .padding(.top, 24)
                 .padding(.bottom, 8)
@@ -766,11 +769,11 @@ enum AuthorTab: Hashable {
         switch self {
         case .posts: "글"
         case .notes: "노트"
-        case .replies: "답글"
+        case .replies: "tab.replies"
         case .media: "미디어"
-        case .reposts: "리포스트"
+        case .reposts: "tab.reposts"
         case .series: "시리즈"
-        case .collections: "컬렉션"
+        case .collections: "heading.collections"
         }
     }
 

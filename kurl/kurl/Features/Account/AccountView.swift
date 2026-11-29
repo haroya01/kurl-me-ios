@@ -7,15 +7,15 @@ struct AccountView: View {
 
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var showNotifications = false
-    @State private var showStudio = false
+    @State private var path = NavigationPath()
+    @State private var studioDepth: Int?
     // 피드 탭 벨과 UnreadStore 공유 — 각자 fetch 해 같은 GET 이 2회 나가지 않게.
     private var unreadCount: Int64 { UnreadStore.shared.count }
     // me 로드가 실패했는가 — 로그인 상태의 스피너가 재시도 없는 막다른 길이 되지 않게.
     @State private var meLoadFailed = false
 
     var body: some View {
-        RouteStack {
+        NavigationStack(path: $path) {
             Group {
                 if auth.isSignedIn {
                     if let username = auth.me?.username, !username.isEmpty {
@@ -44,11 +44,7 @@ struct AccountView: View {
             }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    NavigationLink {
-                        // 설정 스택은 하단바를 접는다(SettingsView 안 .hidesTabBar) — 하단 행이
-                        // 바에 가리지 않게, iOS 관습대로.
-                        SettingsView()
-                    } label: {
+                    NavigationLink(value: Route.account(.settings)) {
                         Image(systemName: "gearshape")
                     }
                     .tint(.primary)
@@ -56,8 +52,6 @@ struct AccountView: View {
                 }
                 if auth.isSignedIn {
                     ToolbarItem(placement: .primaryAction) {
-                        // 값 기반 링크로 인박스를 민다 — 인박스 안의 딥링크(글·컬렉션)가 같은 스택에서
-                        // 이어 밀리게 하려면 벨도 값 목적지를 써야 한다(isPresented 목적지는 값 푸시와 충돌).
                         NavigationLink(value: Route.notifications) {
                             Image(systemName: "bell")
                                 .overlay(alignment: .topTrailing) {
@@ -79,22 +73,15 @@ struct AccountView: View {
                     }
                 }
             }
-            .navigationDestination(isPresented: $showNotifications) {
-                NotificationsView()
-            }
-            .navigationDestination(isPresented: $showStudio) {
-                StudioView()
-            }
             .onChange(of: TabRouter.shared.pendingStudio, initial: true) { _, pending in
                 guard pending else { return }
                 TabRouter.shared.pendingStudio = false
-                showStudio = true
+                guard studioDepth == nil else { return }
+                path.append(Route.account(.studio))
+                studioDepth = path.count
             }
-            .onChange(of: showNotifications) { _, open in
-                // 알림에서 돌아오면 미읽음 점 갱신 — 모두 읽었는데 점이 남지 않게.
-                if !open, auth.isSignedIn {
-                    Task { await UnreadStore.shared.refresh() }
-                }
+            .onChange(of: path.count) { _, count in
+                if let depth = studioDepth, count < depth { studioDepth = nil }
             }
             .onChange(of: auth.isSignedIn) { _, _ in
                 Task { await UnreadStore.shared.refresh() }
@@ -121,10 +108,11 @@ struct AccountView: View {
                 // `--open compose|analytics` 는 스튜디오 몫이라 알림일 때만 소비한다.
                 if Config.launchValue(after: "--open") == "notifications",
                     Config.consumeLaunchValue(after: "--open") != nil {
-                    showNotifications = true
+                    path.append(Route.notifications)
                 }
             }
         }
+        .environment(\.openNoteRoute) { path.append($0) }
     }
 
     /// me 로드 + 실패 판정 — 로그인인데 me 가 비면 실패로 보고 재시도 화면을 연다.

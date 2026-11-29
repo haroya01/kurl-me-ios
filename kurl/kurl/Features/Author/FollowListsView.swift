@@ -197,16 +197,19 @@ struct FollowCountsLink: View {
     let username: String
     /// 호출측이 작가 로드 때 이미 받아 둔 수 — 같은 status GET 을 또 치지 않도록 시드.
     var initialStatus: InteractionsAPI.FollowStatus?
-    var showsCounts = true
-    @State private var followers: Int64?
-    @State private var followingCount: Int64?
-    /// 작가가 팔로워 수를 숨겼는지 — 켜지면 숫자 없이 라벨만(목록 진입로는 유지).
-    @State private var hidden = false
-    @State private var listHidden = false
+    var removedWhenHidden = false
+    var followerAdjust: Int64 = 0
+    @State private var loaded: InteractionsAPI.FollowStatus?
     @State private var failed = false
 
+    private var status: InteractionsAPI.FollowStatus? { initialStatus ?? loaded }
+    /// 작가가 팔로워 수를 숨겼는지 — 본인에게는 숫자 없이 라벨만(목록 진입로는 유지), 방문자에게는 줄을 통째로 뺀다.
+    private var hidden: Bool { status?.hideFollowerCount ?? false }
+    private var followers: Int64? { status?.allFollowers.map { max(0, $0 + followerAdjust) } }
+    private var followingCount: Int64? { status?.allFollowing }
+
     var body: some View {
-        if !listHidden { links }
+        if !(removedWhenHidden && hidden) { links }
     }
 
     private var links: some View {
@@ -240,30 +243,17 @@ struct FollowCountsLink: View {
         .opacity(!hidden && followers == nil && !failed ? 0 : 1)
         .animation(Motion.micro, value: followers)
         .task {
-            // 시드를 받았으면 그 값으로 그리고 GET 을 건너뛴다(작가 페이지가 이미 한 번 받아 둠).
-            if !showsCounts {
-                hidden = true
-                listHidden = initialStatus?.hideFollowerCount ?? false
-            } else if let seed = initialStatus {
-                hidden = seed.hideFollowerCount
-                followers = seed.allFollowers
-                followingCount = seed.allFollowing
-            } else {
-                await load()
-            }
+            if initialStatus == nil { await load() }
         }
     }
 
     private func load() async {
         failed = false
         do {
-            let status = try await InteractionsAPI.followStatus(username: username)
-            hidden = status.hideFollowerCount
-            followers = status.allFollowers
-            followingCount = status.allFollowing
+            loaded = try await InteractionsAPI.followStatus(username: username)
         } catch {
             // 숫자만 못 받았을 뿐 — 링크는 살려 두고, 숫자 자리엔 플레이스홀더 + 재시도.
-            if followers == nil { failed = true }
+            if status == nil { failed = true }
         }
     }
 

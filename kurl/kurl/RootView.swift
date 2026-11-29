@@ -90,8 +90,11 @@ final class TabRouter {
     }
 
     func switchTo(_ index: Int, reduceMotion: Bool = false) {
-        guard index != selection else { return }
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        guard index != selection else {
+            reselect(index)
+            return
+        }
         if reduceMotion {
             selection = index
         } else {

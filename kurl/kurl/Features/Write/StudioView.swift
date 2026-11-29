@@ -9,6 +9,7 @@ struct StudioView: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.openNoteRoute) private var openNoteRoute
     @ScaledMetric(relativeTo: .body) private var unit: CGFloat = 1
     @ScaledMetric(relativeTo: .footnote) private var metaUnit: CGFloat = 1
     @State private var section: StudioSection = .posts
@@ -26,8 +27,6 @@ struct StudioView: View {
     @State private var seriesFailed = false
     @State private var composing = false
     @State private var editing: MyPost?
-    /// 방금 발행한 글 — 셀레브레이션 "글 보기" 가 에디터를 닫고 여기로 이어 보낸다(라이브 상세).
-    @State private var justPublished: PublishedRef?
     /// 내 프로필의 현재 핀 세트(핀 순서) — 고정/해제 메뉴 라벨과 토글의 근거.
     @State private var pinnedIds: [Int64] = []
     /// 파괴적 관리(발행취소·삭제) 확인 대상 — 웹 write 관리와 같은 계약. nil 이면 확인창 닫힘.
@@ -65,10 +64,6 @@ struct StudioView: View {
         }
         .navigationDestination(item: $editing) { post in
             ComposeView(post: post, onSaved: { reloadSoon() }, onOpenPublished: openPublished)
-        }
-        // 발행 직후 "글 보기" — 에디터가 닫히면 그 자리로 라이브 상세를 띄운다(뒤로 = 스튜디오).
-        .navigationDestination(item: $justPublished) { ref in
-            PostDetailView(username: ref.username, slug: ref.slug)
         }
         .onAppear {
             // `--open analytics|compose` — 목/스크린샷 검증용 자동 진입.
@@ -539,7 +534,7 @@ struct StudioView: View {
         // 에디터 pop 애니메이션과 겹치지 않게 한 박자 뒤 푸시(뒤로 = 스튜디오).
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(380))
-            justPublished = PublishedRef(username: username, slug: slug)
+            openNoteRoute?(.post(username: username, slug: slug))
         }
     }
 
@@ -611,7 +606,7 @@ struct StudioView: View {
     }
 }
 
-/// 발행 직후 "글 보기"로 띄울 라이브 글 참조 — navigationDestination(item:) 키.
+/// 에디터의 발행된 글 미리보기로 띄울 라이브 글 참조 — navigationDestination(item:) 키.
 struct PublishedRef: Hashable, Identifiable {
     let username: String
     let slug: String

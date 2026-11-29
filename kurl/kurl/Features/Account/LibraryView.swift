@@ -9,7 +9,7 @@ struct LibraryView: View {
     var body: some View {
         ReadingColumn(spacing: 0) {
             VStack(alignment: .leading, spacing: 0) {
-                libraryRow("북마크") { BookmarksView() }
+                libraryRow("북마크", route: .account(.bookmarks))
                 Hairline()
                 libraryRow("북마크한 노트", route: .noteFeed(.kind(.bookmarks)))
                 Hairline()
@@ -17,19 +17,19 @@ struct LibraryView: View {
                     libraryRow(Text(verbatim: list.title), route: .noteFeed(.list(list.id)))
                     Hairline()
                 }
-                libraryRow("리스트 관리") { NoteListsView() }
+                libraryRow("리스트 관리", route: .account(.noteLists))
                 Hairline()
-                libraryRow("좋아요한 글") { LikedPostsView() }
+                libraryRow("좋아요한 글", route: .account(.likedPosts))
                 Hairline()
-                libraryRow("구독한 시리즈") { SubscribedSeriesView() }
+                libraryRow("구독한 시리즈", route: .account(.subscribedSeries))
                 Hairline()
-                libraryRow("구독한 태그") { SubscribedTagsView() }
+                libraryRow("구독한 태그", route: .account(.subscribedTags))
                 Hairline()
-                libraryRow("내 하이라이트") { MyHighlightsView() }
+                libraryRow("내 하이라이트", route: .account(.highlights))
                 Hairline()
-                libraryRow("컬렉션") { CollectionsListView() }
+                libraryRow("컬렉션", route: .account(.collections))
                 Hairline()
-                libraryRow("읽기 기록") { MyReadingHistoryView() }
+                libraryRow("읽기 기록", route: .account(.readingHistory))
             }
             .padding(.top, 8)
         }
@@ -41,17 +41,6 @@ struct LibraryView: View {
     }
 
     /// 서재 행 — 아이콘 없이 라벨 타이포로, 셰브론은 흐린 한 점의 어포던스로만. Hairline 로 묶어 한 목록.
-    private func libraryRow(
-        _ title: LocalizedStringKey, @ViewBuilder destination: @escaping () -> some View
-    ) -> some View {
-        NavigationLink {
-            destination()
-        } label: {
-            rowLabel(Text(title))
-        }
-        .buttonStyle(RowButtonStyle())
-    }
-
     private func libraryRow(_ title: LocalizedStringKey, route: Route) -> some View {
         libraryRow(Text(title), route: route)
     }
