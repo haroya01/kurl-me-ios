@@ -27,6 +27,24 @@ final class TabReselectTests: XCTestCase {
         XCTAssertEqual(TabRouter.reselectAction(pathIsEmpty: false), .popToRoot)
         XCTAssertEqual(TabRouter.reselectAction(pathIsEmpty: true), .scrollToTop)
     }
+
+    @MainActor
+    func testSwitchingToTheTabAlreadyShownReselectsIt() {
+        let router = TabRouter.shared
+        let saved = router.selection
+        defer { router.selection = saved }
+        router.selection = TabRouter.homeTab
+        let before = router.reselections
+
+        router.switchTo(TabRouter.homeTab, reduceMotion: true)
+        XCTAssertEqual(router.selection, TabRouter.homeTab)
+        XCTAssertEqual(router.reselections, before + 1)
+        XCTAssertEqual(router.reselectedTab, TabRouter.homeTab)
+
+        router.switchTo(TabRouter.exploreTab, reduceMotion: true)
+        XCTAssertEqual(router.selection, TabRouter.exploreTab)
+        XCTAssertEqual(router.reselections, before + 1)
+    }
 }
 
 final class PullTriggerTests: XCTestCase {

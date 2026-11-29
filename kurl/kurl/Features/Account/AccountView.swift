@@ -76,9 +76,12 @@ struct AccountView: View {
             .onChange(of: TabRouter.shared.pendingStudio, initial: true) { _, pending in
                 guard pending else { return }
                 TabRouter.shared.pendingStudio = false
-                guard studioDepth == nil else { return }
-                path.append(Route.account(.studio))
-                studioDepth = path.count
+                if let depth = studioDepth {
+                    if path.count > depth { path.removeLast(path.count - depth) }
+                } else {
+                    path.append(Route.account(.studio))
+                    studioDepth = path.count
+                }
             }
             .onChange(of: path.count) { _, count in
                 if let depth = studioDepth, count < depth { studioDepth = nil }
@@ -113,6 +116,9 @@ struct AccountView: View {
             }
         }
         .environment(\.openNoteRoute) { path.append($0) }
+        .onTabReselect(TabRouter.accountTab) {
+            if !path.isEmpty { path = NavigationPath() }
+        }
     }
 
     /// me 로드 + 실패 판정 — 로그인인데 me 가 비면 실패로 보고 재시도 화면을 연다.
