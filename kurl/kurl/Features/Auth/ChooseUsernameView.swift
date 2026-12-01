@@ -45,7 +45,6 @@ struct ChooseUsernameView: View {
                                 .textInputAutocapitalization(.never)
                                 .autocorrectionDisabled()
                                 .keyboardType(.asciiCapable)
-                                .textContentType(.username)
                                 .submitLabel(.go)
                                 .onSubmit(submit)
                                 .focused($fieldFocused)

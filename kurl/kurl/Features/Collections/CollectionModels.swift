@@ -284,7 +284,7 @@ struct DiscoverFeedResponse: Decodable {
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        items = try c.decode([ConnectionEvent].self, forKey: .items)
+        items = try c.decode(LossyArray<ConnectionEvent>.self, forKey: .items).wrappedValue
         hasNext = try c.decodeIfPresent(Bool.self, forKey: .hasNext) ?? false
         source = try c.decodeIfPresent(DiscoverScope.self, forKey: .source) ?? .following
     }

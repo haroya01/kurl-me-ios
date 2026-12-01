@@ -5,15 +5,17 @@ enum LibraryAPI {
     private static let client = APIClient.shared
 
     static func bookmarks() async throws -> [BookmarkItem] {
-        try await client.get("/bookmarks", authenticated: true)
+        try await client.get("/bookmarks", as: LossyArray<BookmarkItem>.self, authenticated: true).wrappedValue
     }
 
     static func likedPosts() async throws -> [FeedItem] {
-        try await client.get("/users/me/likes", authenticated: true)
+        try await client.get("/users/me/likes", as: LossyArray<FeedItem>.self, authenticated: true).wrappedValue
     }
 
     static func subscribedSeries() async throws -> [PublicSeriesCard] {
-        try await client.get("/users/me/subscribed-series", authenticated: true)
+        try await client.get(
+            "/users/me/subscribed-series", as: LossyArray<PublicSeriesCard>.self, authenticated: true
+        ).wrappedValue
     }
 
     /// 팔로우한 작가·주제·구독 시리즈의 글이 모이는 피드.

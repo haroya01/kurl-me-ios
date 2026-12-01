@@ -35,7 +35,9 @@ enum FollowSuggestionsAPI {
 
     static func suggestions(limit: Int = 10) async throws -> [FollowSuggestion] {
         try await client.get(
-            "/users/me/suggestions", query: ["limit": String(limit)], authenticated: true)
+            "/users/me/suggestions", query: ["limit": String(limit)],
+            as: LossyArray<FollowSuggestion>.self, authenticated: true
+        ).wrappedValue
     }
 
     static func dismiss(_ username: String) async throws {

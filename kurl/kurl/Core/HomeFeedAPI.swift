@@ -104,7 +104,7 @@ struct HomeFeedItem: Identifiable, Hashable {
 }
 
 struct HomeFeedBatch: Decodable {
-    let items: [HomeFeedItem]
+    @LossyArray var items: [HomeFeedItem]
     let next: String?
     var newest: String? = nil
     var gap: Bool? = nil

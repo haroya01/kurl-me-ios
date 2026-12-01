@@ -29,10 +29,11 @@ enum BlogAPI {
     // MARK: 발견
 
     static func trendingByTag(tagLimit: Int = 6, perTag: Int = 8) async throws -> [TrendingTagSection] {
-        try await client.getAsViewer(
+        let sections: LossyArray<TrendingTagSection> = try await client.getAsViewer(
             "/public/feed/trending-by-tag",
             query: ["tagLimit": String(tagLimit), "perTag": String(perTag)]
         )
+        return sections.wrappedValue
     }
 
     static func popularTags(limit: Int = 50) async throws -> [TagCount] {
@@ -40,11 +41,15 @@ enum BlogAPI {
     }
 
     static func suggestedAuthors(limit: Int = 5) async throws -> [SuggestedAuthor] {
-        try await client.getAsViewer("/public/authors", query: ["limit": String(limit)])
+        let authors: LossyArray<SuggestedAuthor> = try await client.getAsViewer(
+            "/public/authors", query: ["limit": String(limit)])
+        return authors.wrappedValue
     }
 
     static func discoverSeries(limit: Int = 6) async throws -> [PublicSeriesCard] {
-        try await client.getAsViewer("/public/series", query: ["limit": String(limit)])
+        let cards: LossyArray<PublicSeriesCard> = try await client.getAsViewer(
+            "/public/series", query: ["limit": String(limit)])
+        return cards.wrappedValue
     }
 
     // MARK: 작가 블로그
@@ -74,8 +79,9 @@ enum BlogAPI {
 
     /// `tombstones=1` — 답글이 남은 지운 댓글을 자리로 받는다(웹과 같은 옵트인, 모르는 서버는 무시한다).
     static func comments(postId: Int64) async throws -> [Comment] {
-        let comments: [Comment] = try await client.getAsViewer(
+        let list: LossyArray<Comment> = try await client.getAsViewer(
             "/public/posts/\(postId)/comments", query: ["tombstones": "1"])
+        let comments = list.wrappedValue
         PostAccess.shared.link(comments: comments.map(\.id), to: postId)
         return comments
     }

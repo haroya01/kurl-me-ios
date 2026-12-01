@@ -21,7 +21,9 @@ enum CollectionsAPI {
 
     /// 한 큐레이터의 공개 컬렉션 목록(최근 손댄 순) — 남의 프로필에서 엮은 컬렉션들을 본다. 미로그인도 본다.
     static func publicByUsername(_ username: String) async throws -> [CollectionSummary] {
-        try await client.get("/public/profiles/\(username)/collections")
+        try await client.get(
+            "/public/profiles/\(username)/collections", as: LossyArray<CollectionSummary>.self
+        ).wrappedValue
     }
 
     /// 공개 연결 흐름 — 비로그인 첫 피드에 인터리브할 최근 공개 연결(누가 무엇을 어느 컬렉션에 이었나).
@@ -49,12 +51,16 @@ enum CollectionsAPI {
 
     /// "이 문장이 담긴 컬렉션" — 이 하이라이트를 담은 공개 컬렉션(최근순). 미로그인도 본다(A 척추 발견 고리).
     static func collectionsContaining(highlightId: Int64) async throws -> [CollectionSummary] {
-        try await client.get("/public/highlights/\(highlightId)/collections")
+        try await client.get(
+            "/public/highlights/\(highlightId)/collections", as: LossyArray<CollectionSummary>.self
+        ).wrappedValue
     }
 
     /// "취향이 겹치는 큐레이터" — 같은 블록을 자기 공개 컬렉션에도 엮은 다른 큐레이터들(겹침 큰 순). 미로그인도 본다.
     static func kindredCurators(username: String) async throws -> [KindredCurator] {
-        try await client.get("/public/profiles/\(username)/kindred")
+        try await client.get(
+            "/public/profiles/\(username)/kindred", as: LossyArray<KindredCurator>.self
+        ).wrappedValue
     }
 
     /// 새 컬렉션 — 생성된 요약을 그대로 돌려받는다(count 0). `ordered` 를 모르는 서버도 맞게 만들도록

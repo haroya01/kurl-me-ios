@@ -68,7 +68,7 @@ struct RoomsView: View {
                             label: \.label, moreChoice: nil,
                             moreLabel: "방 만들기", moreIdentifier: "rooms.create"
                         ) {
-                            Button("새 방 만들기", systemImage: "plus") { creating = CreateRoomRequest(friends: suggested) }
+                            Button("새 방 만들기", systemImage: "plus") { creating = CreateRoomRequest(friends: []) }
                             Button("초대 링크로 들어가기", systemImage: "link") { joining = true }
                         }
                     }

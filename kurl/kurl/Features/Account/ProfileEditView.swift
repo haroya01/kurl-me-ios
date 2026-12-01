@@ -124,7 +124,7 @@ struct ProfileEditView: View {
                 // 현재값을 못 받았으면 잠근다 — 잘못된 기준으로 서버 값을 덮어쓰지 않도록.
                 .disabled(!bioLoaded)
             } footer: {
-                Text("켜면 다른 사람에게 내 팔로워·팔로잉 목록이 보이지 않아요. 수는 원래 나에게만 보여요.")
+                Text("켜면 다른 사람에게 내 팔로워·팔로잉 수와 목록이 보이지 않아요.")
             }
 
             Section {

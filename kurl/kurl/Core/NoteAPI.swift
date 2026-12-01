@@ -77,7 +77,9 @@ enum NoteAPI {
     }
 
     static func listMembers(id: Int64) async throws -> [Author] {
-        try await client.get("/notes/lists/\(id)/members", authenticated: true)
+        try await client.get(
+            "/notes/lists/\(id)/members", as: LossyArray<Author>.self, authenticated: true
+        ).wrappedValue
     }
 
     static func setListMember(id: Int64, username: String, on: Bool) async throws {
@@ -650,7 +652,7 @@ struct NoteFilterDraft: Encodable {
 }
 
 struct NoteFeed: Decodable {
-    let items: [Note]
+    @LossyArray var items: [Note]
     let page: Int
     let hasNext: Bool
 }
@@ -672,7 +674,7 @@ struct ProfileReplies: Decodable {
         let contentWarning: String?
     }
 
-    let items: [Item]
+    @LossyArray var items: [Item]
     let page: Int
     let hasNext: Bool
 }
@@ -696,7 +698,7 @@ struct ProfileMedia: Decodable {
 }
 
 struct PostQuotesPage: Decodable {
-    let items: [Note]
+    @LossyArray var items: [Note]
     let page: Int
     let hasNext: Bool
     let total: Int
@@ -710,7 +712,7 @@ struct NoteSelfThread: Decodable, Hashable {
 struct NoteThread: Decodable {
     var note: Note
     var parent: Note?
-    var replies: [Note]
+    @LossyArray var replies: [Note]
     /// 작성자가 이 노트 아래로 이어 쓴 노트들(순서대로). replies 에는 남의 답글만 남는다.
     var continuation: [Note]? = nil
     /// 이 노트가 든 시리즈와 그 안의 앞뒤 편(글·노트). 시리즈 밖이거나 옛 서버면 nil.

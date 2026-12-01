@@ -34,6 +34,26 @@ struct RoomListItem: Decodable, Hashable, Identifiable {
         let author: RoomPerson
         let createdAt: Date?
     }
+
+    private enum CodingKeys: String, CodingKey {
+        case id, name, memberCount, role, hiddenFromFeed, unreadCount, lastActivityAt, lastNote, faces, pinned
+    }
+}
+
+extension RoomListItem {
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(Int64.self, forKey: .id)
+        name = try container.decode(String.self, forKey: .name)
+        memberCount = try container.decode(Int64.self, forKey: .memberCount)
+        role = try container.decode(String.self, forKey: .role)
+        hiddenFromFeed = try container.decode(Bool.self, forKey: .hiddenFromFeed)
+        unreadCount = try container.decode(Int64.self, forKey: .unreadCount)
+        lastActivityAt = try container.decodeIfPresent(Date.self, forKey: .lastActivityAt)
+        lastNote = try? container.decodeIfPresent(LastNote.self, forKey: .lastNote)
+        faces = try container.decodeIfPresent(LossyArray<RoomPerson>.self, forKey: .faces)?.wrappedValue
+        pinned = try container.decodeIfPresent(Bool.self, forKey: .pinned)
+    }
 }
 
 struct RoomDetail: Decodable, Hashable {
@@ -43,7 +63,7 @@ struct RoomDetail: Decodable, Hashable {
     let approvalRequired: Bool
     let hiddenFromFeed: Bool
     let memberCount: Int64
-    let members: [Member]
+    @LossyArray var members: [Member]
 
     var isOwner: Bool { role == "OWNER" }
 
@@ -86,7 +106,7 @@ struct RoomJoinRequest: Decodable, Hashable, Identifiable {
 }
 
 struct RoomSuggestions: Decodable, Hashable {
-    let friends: [RoomPerson]
+    @LossyArray var friends: [RoomPerson]
 }
 
 struct RoomInvitee: Decodable, Hashable, Identifiable {
@@ -132,7 +152,7 @@ enum RoomAPI {
     static var client = APIClient.shared
 
     static func mine() async throws -> [RoomListItem] {
-        try await client.get("/rooms", authenticated: true)
+        try await client.get("/rooms", as: LossyArray<RoomListItem>.self, authenticated: true).wrappedValue
     }
 
     static func create(name: String) async throws -> RoomDetail {
@@ -203,7 +223,9 @@ enum RoomAPI {
     }
 
     static func requests(_ id: Int64) async throws -> [RoomJoinRequest] {
-        try await client.get("/rooms/\(id)/requests", authenticated: true)
+        try await client.get(
+            "/rooms/\(id)/requests", as: LossyArray<RoomJoinRequest>.self, authenticated: true
+        ).wrappedValue
     }
 
     static func approve(_ id: Int64, member memberId: Int64) async throws {
@@ -231,7 +253,9 @@ enum RoomAPI {
     }
 
     static func invitations() async throws -> [RoomInvitation] {
-        try await client.get("/rooms/invitations", authenticated: true)
+        try await client.get(
+            "/rooms/invitations", as: LossyArray<RoomInvitation>.self, authenticated: true
+        ).wrappedValue
     }
 
     static func accept(_ roomId: Int64) async throws -> RoomJoined {
@@ -243,11 +267,16 @@ enum RoomAPI {
     }
 
     static func invitees(_ id: Int64) async throws -> [RoomInvitee] {
-        try await client.get("/rooms/\(id)/invitations", authenticated: true)
+        try await client.get(
+            "/rooms/\(id)/invitations", as: LossyArray<RoomInvitee>.self, authenticated: true
+        ).wrappedValue
     }
 
     static func invite(_ id: Int64, people userIds: [Int64]) async throws -> [RoomInvitee] {
-        try await client.post("/rooms/\(id)/invitations", body: RoomInvitePeople(userIds: userIds), authenticated: true)
+        try await client.post(
+            "/rooms/\(id)/invitations", body: RoomInvitePeople(userIds: userIds),
+            as: LossyArray<RoomInvitee>.self, authenticated: true
+        ).wrappedValue
     }
 
     static func cancelInvitation(_ id: Int64, person userId: Int64) async throws {

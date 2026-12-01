@@ -34,6 +34,35 @@ enum Route: Hashable {
     case noteLink(url: String, title: String?)
     case noteFeed(NoteMoreFeed)
     case topics
+    case account(AccountScreen)
+}
+
+enum AccountScreen: Hashable {
+    case studio
+    case library
+    case settings
+    case postAnalytics(TopPostView)
+    case seriesAnalytics(id: Int64, title: String)
+    case bookmarks
+    case noteLists
+    case likedPosts
+    case subscribedSeries
+    case subscribedTags
+    case highlights
+    case collections
+    case readingHistory
+    case profileEdit
+    case notificationPreferences
+    case notificationPolicy
+    case noteLanguages
+    case scheduledNotes
+    case remoteFollowing
+    case dataExport
+    case blockedUsers
+    case mutedUsers
+    case domainBlocks
+    case noteFilters
+    case serverBlocks
 }
 
 enum PostSpot: Hashable {
