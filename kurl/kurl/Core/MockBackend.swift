@@ -2664,7 +2664,7 @@ enum MockBackend {
            parts[3] == "series" {
             return json([
                 "author": ["id": 1, "username": parts[2], "bio": NSNull(), "avatarUrl": NSNull()],
-                "series": [
+                "series": parts[2] == "newcomer" ? [] : [
                     ["id": 7, "slug": "hexagonal", "title": "헥사고날 전환기", "postCount": 6, "tags": ["아키텍처"]],
                     ["id": 8, "slug": "ios-build", "title": "iOS 앱 만들기", "postCount": 3, "tags": ["iOS"]],
                 ],

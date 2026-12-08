@@ -260,9 +260,49 @@ final class AppLinkTests: XCTestCase {
         XCTAssertNil(link("mailto:minji@blog.kurl.me"))
     }
 
+    func testTheSixProfileTabAddressesOpenTheProfileOnThatTab() {
+        let tabs: [(String, AuthorTab)] = [
+            ("notes", .notes), ("replies", .replies), ("media", .media), ("reposts", .reposts), ("series", .series),
+            ("collections", .collections),
+        ]
+        XCTAssertEqual(AppLink.authorTabs.count, tabs.count)
+        for (page, tab) in tabs {
+            XCTAssertEqual(link("https://blog.kurl.me/@minji/\(page)"), .authorTab(username: "minji", tab: tab), page)
+            XCTAssertEqual(link("https://blog.kurl.me/ja/@minji/\(page)/"), .authorTab(username: "minji", tab: tab), page)
+            XCTAssertEqual(
+                AppLink.authorTab(username: "minji", tab: tab).route, .authorTab(username: "minji", tab: tab), page)
+        }
+        XCTAssertEqual(link("https://blog.kurl.me/@minji/series?tag=swift"), .authorTab(username: "minji", tab: .series))
+        XCTAssertNil(link("https://blog.kurl.me/@minji/Notes"))
+        XCTAssertEqual(link("https://blog.kurl.me/@minji/posts"), post("minji", "posts"), "예약 이름이 아니면 글")
+    }
+
+    func testASeriesAddressOpensTheSeries() {
+        XCTAssertEqual(
+            link("https://blog.kurl.me/@minji/series/tokyo-walks"), .series(username: "minji", slug: "tokyo-walks"))
+        XCTAssertEqual(
+            link("https://blog.kurl.me/en/@minji/series/tokyo-walks/?ref=x#top"),
+            .series(username: "minji", slug: "tokyo-walks"))
+        XCTAssertEqual(
+            link("https://blog.kurl.me/@minji/series/notes"), .series(username: "minji", slug: "notes"),
+            "시리즈 슬러그에는 예약 이름이 없다")
+        XCTAssertEqual(link("https://blog.kurl.me/@minji/series/ab"), .series(username: "minji", slug: "ab"))
+        XCTAssertEqual(
+            AppLink.series(username: "minji", slug: "tokyo-walks").route, .series(username: "minji", slug: "tokyo-walks"))
+        XCTAssertNil(link("https://blog.kurl.me/@minji/series/a"), "시리즈 슬러그는 두 글자부터")
+        XCTAssertNil(link("https://blog.kurl.me/@minji/series/\(String(repeating: "a", count: 201))"))
+        XCTAssertNil(link("https://blog.kurl.me/@minji/series/Tokyo-Walks"))
+        XCTAssertNil(link("https://blog.kurl.me/@minji/series/tokyo_walks"))
+        XCTAssertNil(link("https://blog.kurl.me/@minji/series/tokyo-walks/3"))
+        XCTAssertNil(link("https://blog.kurl.me/@minji/collections/12"))
+        XCTAssertNil(link("https://blog.kurl.me/@minji/replies/9903"))
+    }
+
     func testPagesTheAppDoesNotDrawStayOnTheWeb() {
         XCTAssertEqual(AppLink.authorPages.count, 11)
-        for page in AppLink.authorPages.union(["tag_filter"]) {
+        let webOnly = AppLink.authorPages.subtracting(AppLink.authorTabs.keys).union(["tag_filter"])
+        XCTAssertEqual(webOnly, ["about", "bookmarks", "liked", "feed", "tag_filter", "opengraph-image"])
+        for page in webOnly {
             XCTAssertNil(link("https://blog.kurl.me/@minji/\(page)"), page)
             XCTAssertNil(link("https://blog.kurl.me/ko/@minji/\(page)"), page)
         }
@@ -274,7 +314,6 @@ final class AppLinkTests: XCTestCase {
         XCTAssertNil(link("https://blog.kurl.me/rooms/5"))
         XCTAssertNil(link("https://blog.kurl.me/rooms/join"))
         XCTAssertNil(link("https://blog.kurl.me/rooms/join/r100x/extra"))
-        XCTAssertNil(link("https://blog.kurl.me/@minji/series/tokyo-walks"))
         XCTAssertNil(link("https://blog.kurl.me/@minji/notes/9903/quotes"))
         XCTAssertNil(link("https://blog.kurl.me/@minji/first-cup/opengraph-image"))
         XCTAssertNil(link("https://blog.kurl.me/@minji/first-cup?preview=token"), "초안 미리 보기는 웹만 그린다")

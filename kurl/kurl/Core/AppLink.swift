@@ -32,6 +32,8 @@ enum NoteURL {
 enum AppLink: Hashable, Identifiable {
     case invite(code: String)
     case author(username: String)
+    case authorTab(username: String, tab: AuthorTab)
+    case series(username: String, slug: String)
     case post(username: String, slug: String, key: String?, highlightId: Int64?)
     case note(id: Int64)
 
@@ -44,6 +46,11 @@ enum AppLink: Hashable, Identifiable {
     static let authorPages: Set<String> = [
         "about", "bookmarks", "collections", "feed", "liked", "media", "notes", "opengraph-image", "replies",
         "reposts", "series",
+    ]
+
+    static let authorTabs: [String: AuthorTab] = [
+        "notes": .notes, "replies": .replies, "media": .media, "reposts": .reposts, "series": .series,
+        "collections": .collections,
     ]
 
     init?(url: URL) {
@@ -73,6 +80,10 @@ enum AppLink: Hashable, Identifiable {
         case 1:
             self = .author(username: username)
         case 2:
+            if let tab = Self.authorTabs[parts[1]] {
+                self = .authorTab(username: username, tab: tab)
+                return
+            }
             // 초안 미리 보기(?preview=토큰)는 웹만 그린다.
             guard Self.isSlug(parts[1]), !Self.authorPages.contains(parts[1]),
                   !query.contains(where: { $0.name == "preview" })
@@ -82,6 +93,10 @@ enum AppLink: Hashable, Identifiable {
                 key: Self.value("k", in: query),
                 highlightId: Self.value("highlightId", in: query).flatMap { Self.digits($0) })
         case 3:
+            if parts[1] == "series", Self.isSlug(parts[2]), (2...200).contains(parts[2].count) {
+                self = .series(username: username, slug: parts[2])
+                return
+            }
             guard parts[1] == "notes", let id = Self.digits(parts[2]), id > 0 else { return nil }
             self = .note(id: id)
         default:
@@ -95,6 +110,10 @@ enum AppLink: Hashable, Identifiable {
             nil
         case .author(let username):
             .author(username: username)
+        case .authorTab(let username, let tab):
+            .authorTab(username: username, tab: tab)
+        case .series(let username, let slug):
+            .series(username: username, slug: slug)
         case .post(let username, let slug, _, let highlightId):
             if let highlightId {
                 .postSpot(username: username, slug: slug, spot: .highlight(highlightId))

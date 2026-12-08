@@ -193,6 +193,46 @@ final class RoomLinksUITests: XCTestCase {
         attach("join-box-code")
     }
 
+    func testAProfileTabLinkOpensTheProfileOnThatTab() {
+        var app = launch(["--open-url", "https://blog.kurl.me/@stranger99/series"])
+        var series = app.buttons["author.tab.series"]
+        XCTAssertTrue(series.waitForExistence(timeout: 15), "시리즈 탭 주소로 열어도 프로필이 뜨지 않음")
+        XCTAssertTrue(series.isSelected, "시리즈 탭 주소인데 다른 탭이 골라져 있음")
+        XCTAssertFalse(app.buttons["author.tab.posts"].isSelected, "글 탭도 같이 골라져 있음")
+        XCTAssertTrue(text(app, containing: "헥사고날 전환기").waitForExistence(timeout: 6), "시리즈 목록이 보이지 않음")
+        XCTAssertTrue(app.buttons["appLink.close"].exists, "프로필 시트에 닫기가 없음")
+        attach("profile-tab-series")
+
+        app.terminate()
+        app = launch(["--open-url", "https://blog.kurl.me/ko/@stranger99/replies"])
+        let replies = app.buttons["author.tab.replies"]
+        XCTAssertTrue(replies.waitForExistence(timeout: 15), "답글 탭 주소로 열어도 프로필이 뜨지 않음")
+        XCTAssertTrue(replies.isSelected, "답글 탭 주소인데 다른 탭이 골라져 있음")
+        attach("profile-tab-replies")
+
+        app.terminate()
+        app = launch(["--open-url", "https://blog.kurl.me/@newcomer/series"])
+        let posts = app.buttons["author.tab.posts"]
+        XCTAssertTrue(posts.waitForExistence(timeout: 15), "시리즈가 없는 사람의 시리즈 주소로 프로필이 뜨지 않음")
+        XCTAssertTrue(posts.isSelected, "시리즈가 없는 사람인데 글 탭이 골라져 있지 않음")
+        series = app.buttons["author.tab.series"]
+        XCTAssertFalse(series.exists, "시리즈가 없는 사람에게 시리즈 탭이 보임")
+        attach("profile-tab-series-missing")
+    }
+
+    func testASeriesLinkOpensTheSeriesWithAWayOut() {
+        let app = launch(["--open-url", "https://blog.kurl.me/@stranger99/series/hexagonal"])
+        XCTAssertTrue(
+            text(app, containing: "포트와 어댑터").waitForExistence(timeout: 15), "시리즈 주소로 열어도 회차가 보이지 않음")
+        XCTAssertTrue(text(app, containing: "헥사고날 전환기").exists, "시리즈 제목이 없음")
+        let close = app.buttons["appLink.close"]
+        XCTAssertTrue(close.exists, "시리즈 시트에 닫기가 없음")
+        attach("series-link")
+        close.tap()
+        XCTAssertTrue(close.waitForNonExistence(timeout: 6), "닫기가 시리즈를 닫지 않음")
+        XCTAssertTrue(app.buttons["segment.blog"].waitForExistence(timeout: 6), "시리즈를 닫은 자리가 홈이 아님")
+    }
+
     func testTheFirstRoomIsMadeFromTheEmptyStateAndItsLinkIsOnTheLinkedDomain() {
         let app = launch(["--tab", "rooms", "--rooms-empty"])
         let create = app.buttons["rooms.empty.create"]
