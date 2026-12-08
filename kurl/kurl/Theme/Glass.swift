@@ -126,6 +126,7 @@ struct GlassSegmentSwitcher<T: Hashable & Identifiable, More: View>: View {
     var moreChoice: SegmentMoreChoice?
     var moreLabel: LocalizedStringKey = ""
     var moreIdentifier = ""
+    var moreSymbol: String?
     var showsMore = true
     @ViewBuilder var more: More
     @Namespace private var ns
@@ -257,11 +258,11 @@ struct GlassSegmentSwitcher<T: Hashable & Identifiable, More: View>: View {
                         Text(choice.title).lineLimit(1).fixedSize()
                     }
                 } else if collapsed {
-                    Image(systemName: "ellipsis")
+                    Image(systemName: moreSymbol ?? "ellipsis")
                 }
                 if !collapsed {
-                    Image(systemName: "chevron.down")
-                        .font(.system(size: labelSize * scale * 0.8, weight: .semibold))
+                    Image(systemName: moreSymbol ?? "chevron.down")
+                        .font(.system(size: labelSize * scale * (moreSymbol == nil ? 0.8 : 1), weight: .semibold))
                 }
             }
             .font(.system(size: labelSize * scale, weight: active ? .semibold : .medium))

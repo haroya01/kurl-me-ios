@@ -138,8 +138,12 @@ final class RoomLinksUITests: XCTestCase {
         let menu = app.buttons["rooms.create"]
         XCTAssertTrue(menu.waitForExistence(timeout: 12), "방 만들기 메뉴가 없음")
 
-        let joinItem = app.buttons.matching(
-            NSPredicate(format: "label == %@ AND identifier != %@", "초대 링크로 들어가기", "rooms.join")).firstMatch
+        XCTAssertTrue(
+            app.buttons["rooms.row.1"].waitForExistence(timeout: 8), "방 목록이 뜨지 않음")
+        XCTAssertEqual(
+            app.buttons.matching(NSPredicate(format: "label == %@", "초대 링크로 들어가기")).count, 0,
+            "메뉴를 열기 전인데 방 목록에 초대 링크로 들어가기가 따로 있음")
+        let joinItem = app.buttons["초대 링크로 들어가기"]
         menu.tap()
         XCTAssertTrue(joinItem.waitForExistence(timeout: 4), "메뉴에 초대 링크로 들어가기가 없음")
         joinItem.tap()
@@ -167,6 +171,26 @@ final class RoomLinksUITests: XCTestCase {
         app.buttons["roomJoin.join"].tap()
         XCTAssertTrue(app.navigationBars["주말 러닝"].waitForExistence(timeout: 8), "들어가기를 눌러도 방이 열리지 않음")
         XCTAssertFalse(field.exists, "방이 열렸는데 초대 링크 시트가 남아 있음")
+    }
+
+    func testABareInviteCodeGoesToTheJoinScreenToo() {
+        let app = launch(["--tab", "rooms"])
+        let menu = app.buttons["rooms.create"]
+        XCTAssertTrue(menu.waitForExistence(timeout: 12), "방 만들기 메뉴가 없음")
+        menu.tap()
+        let joinItem = app.buttons["초대 링크로 들어가기"]
+        XCTAssertTrue(joinItem.waitForExistence(timeout: 4), "메뉴에 초대 링크로 들어가기가 없음")
+        joinItem.tap()
+        let field = app.textFields["roomJoin.field"]
+        XCTAssertTrue(field.waitForExistence(timeout: 6), "초대 링크 칸이 없음")
+        field.typeText("mockask")
+        app.buttons["roomJoin.open"].tap()
+        let name = app.staticTexts["roomJoin.name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 8), "코드만 넣으면 참여 화면이 열리지 않음")
+        XCTAssertEqual(name.label, "독서 모임")
+        XCTAssertEqual(app.buttons["roomJoin.join"].label, "들어가기 요청")
+        XCTAssertFalse(app.staticTexts["roomJoin.unreadable"].exists, "읽은 코드에 못 읽었다는 말이 떠 있음")
+        attach("join-box-code")
     }
 
     func testTheFirstRoomIsMadeFromTheEmptyStateAndItsLinkIsOnTheLinkedDomain() {
