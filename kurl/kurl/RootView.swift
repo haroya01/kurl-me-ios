@@ -27,6 +27,8 @@ final class TabRouter {
     var pendingNotifications = false
     var pendingPushRoute: Route?
     var notificationsSheetVisible = false
+    var pendingLink: AppLink?
+    private(set) var linkOpens = 0
 
     private init() {
         // `--tab notes|write|search|account` — simctl 은 터치를 못 넣으니 검증용 진입로.
@@ -82,6 +84,14 @@ final class TabRouter {
         HomeFeedChoice.shared.revealPosted(note)
     }
 
+    func open(_ link: AppLink) {
+        if case .post(let username, let slug, let key?, _) = link {
+            PostAccess.shared.setKey(key, username: username, slug: slug)
+        }
+        pendingLink = link
+        linkOpens += 1
+    }
+
     func openStudio(section: StudioSection? = nil, compose: Bool = false) {
         pendingStudioSection = section?.rawValue
         pendingStudioCompose = compose
@@ -127,6 +137,66 @@ enum WidgetDeepLink {
             TabRouter.shared.pendingPost = WidgetPostRef(username: link.username, slug: link.slug)
         default:
             break
+        }
+    }
+}
+
+enum IncomingURL {
+    @MainActor private static var last: (url: URL, at: Date)?
+
+    @MainActor
+    static func open(_ url: URL) {
+        if url.scheme == "kurlwidget" {
+            WidgetDeepLink.open(url)
+            return
+        }
+        guard let scheme = url.scheme?.lowercased(), scheme == "https" || scheme == "http" else { return }
+        // 같은 주소가 onOpenURL 과 웹 탐색 액티비티 양쪽으로 올 수 있다.
+        if let last, last.url == url, Date().timeIntervalSince(last.at) < 1 { return }
+        last = (url, Date())
+        if let link = AppLink(url: url) {
+            TabRouter.shared.open(link)
+        } else {
+            UIApplication.shared.open(url)
+        }
+    }
+}
+
+private struct AppLinkSheet: View {
+    let link: AppLink
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        if case .invite(let code) = link {
+            NavigationStack {
+                RoomJoinView(code: code) { dismiss() }
+                    .toolbar { closeButton }
+            }
+            .presentationDetents([.medium, .large])
+        } else if let route = link.route {
+            RouteStack {
+                reader(route)
+                    .navigationDestination(for: Route.self) { RouteView(route: $0) }
+            }
+            .environment(\.readerInSheet, true)
+        }
+    }
+
+    @ViewBuilder
+    private func reader(_ route: Route) -> some View {
+        if case .post = link {
+            RouteView(route: route)
+        } else {
+            RouteView(route: route)
+                .navigationBarBackButtonHidden(true)
+                .toolbar { closeButton }
+        }
+    }
+
+    private var closeButton: some ToolbarContent {
+        ToolbarItem(placement: .cancellationAction) {
+            Button("닫기") { dismiss() }
+                .accessibilityIdentifier("appLink.close")
         }
     }
 }
@@ -324,6 +394,9 @@ struct RootView: View {
                 }
                 .environment(\.readerInSheet, true)
             }
+            .sheet(item: $router.pendingLink) { link in
+                AppLinkSheet(link: link)
+            }
             // 푸시 탭 — 알림함 시트. 인박스 안의 딥링크(글·컬렉션)가 같은 스택에서 이어 밀린다.
             .sheet(
                 isPresented: $router.pendingNotifications,
@@ -350,6 +423,12 @@ struct RootView: View {
             .task {
                 if let link = Config.launchValue(after: "--widget").flatMap(URL.init(string:)) {
                     WidgetDeepLink.open(link)
+                }
+            }
+            // `--open-url https://blog.kurl.me/…` — 받은 링크는 simctl·UITest 로 못 누르니 같은 처리 함수를 타는 검증 진입로.
+            .task {
+                if let url = Config.launchValue(after: "--open-url").flatMap(URL.init(string:)) {
+                    IncomingURL.open(url)
                 }
             }
             .onChange(of: scenePhase) { _, phase in

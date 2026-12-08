@@ -1802,6 +1802,34 @@
         }
       }
     },
+    "%@님이 초대했어요": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ invited you"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ ने आपको आमंत्रित किया"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@さんが招待しました"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ đã mời bạn"
+          }
+        }
+      }
+    },
     "%@님이 팔로우를 요청했어요": {
       "localizations": {
         "en": {
@@ -16944,6 +16972,34 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ngôn ngữ"
+          }
+        }
+      }
+    },
+    "없는 초대 링크예요": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This invite link doesn't exist"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "यह निमंत्रण लिंक मौजूद नहीं है"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この招待リンクは見つかりません"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Liên kết mời không tồn tại"
           }
         }
       }
@@ -39151,6 +39207,34 @@
         }
       }
     },
+    "로그인하고 들어가기": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in to join"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "साइन इन करके जुड़ें"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ログインして参加する"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đăng nhập để tham gia"
+          }
+        }
+      }
+    },
     "메모 버리기": {
       "localizations": {
         "en": {
@@ -43875,6 +43959,34 @@
         }
       }
     },
+    "들어가지 못했어요": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't join"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "जुड़ नहीं सके"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "参加できませんでした"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Không thể tham gia"
+          }
+        }
+      }
+    },
     "들어오고 싶어 해요": {
       "localizations": {
         "en": {
@@ -44317,6 +44429,34 @@
         }
       }
     },
+    "방에 들어가려면 로그인하세요": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in to join the room"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "रूम से जुड़ने के लिए साइन इन करें"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ルームに参加するにはログインしてください"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đăng nhập để tham gia phòng"
+          }
+        }
+      }
+    },
     "방에서 나가지 못했어요": {
       "localizations": {
         "en": {
@@ -44401,6 +44541,34 @@
         }
       }
     },
+    "방이 가득 찼어요": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This room is full"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "रूम भर गया है"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このルームは満員です"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Phòng đã đầy"
+          }
+        }
+      }
+    },
     "방장": {
       "localizations": {
         "en": {
@@ -44425,6 +44593,34 @@
           "stringUnit": {
             "state": "translated",
             "value": "Chủ phòng"
+          }
+        }
+      }
+    },
+    "방장이 받아 줘야 들어갈 수 있어요.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The owner has to accept you before you're in."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "जुड़ने से पहले मालिक की मंज़ूरी चाहिए।"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "オーナーが承認すると参加できます。"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chủ phòng cần duyệt trước khi bạn vào."
           }
         }
       }
@@ -44537,6 +44733,34 @@
           "stringUnit": {
             "state": "translated",
             "value": "Liên kết mới"
+          }
+        }
+      }
+    },
+    "새 링크를 만들지 못했어요": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't make a new link"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "नया लिंक नहीं बन सका"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新しいリンクを作成できませんでした"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Không tạo được liên kết mới"
           }
         }
       }
@@ -45017,6 +45241,62 @@
         }
       }
     },
+    "초대 링크가 꺼져 있어요": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This invite link is turned off"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "निमंत्रण लिंक बंद है"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この招待リンクは無効になっています"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Liên kết mời đã bị tắt"
+          }
+        }
+      }
+    },
+    "초대 링크가 만료됐어요": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This invite link has expired"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "निमंत्रण लिंक की समय-सीमा खत्म हो गई"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "招待リンクの期限が切れています"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Liên kết mời đã hết hạn"
+          }
+        }
+      }
+    },
     "초대 링크나 코드": {
       "localizations": {
         "en": {
@@ -45097,6 +45377,62 @@
           "stringUnit": {
             "state": "translated",
             "value": "Đã sao chép liên kết mời"
+          }
+        }
+      }
+    },
+    "초대 링크를 쓸 수 있는 횟수가 다 찼어요": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This invite link has been used up"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "निमंत्रण लिंक की सीमा पूरी हो गई"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この招待リンクは使用回数の上限に達しました"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Liên kết mời đã hết lượt dùng"
+          }
+        }
+      }
+    },
+    "초대 링크를 알아보지 못했어요": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That isn't an invite link"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "यह निमंत्रण लिंक नहीं पहचाना"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "招待リンクを読み取れませんでした"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Không nhận ra liên kết mời"
           }
         }
       }
@@ -45673,6 +46009,34 @@
           "stringUnit": {
             "state": "translated",
             "value": "Viết bài blog trong phòng này"
+          }
+        }
+      }
+    },
+    "이 방에서 내보내져 들어갈 수 없어요": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You were removed from this room"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "आपको इस रूम से निकाला गया है"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このルームから外されたため参加できません"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bạn đã bị mời ra khỏi phòng này"
           }
         }
       }

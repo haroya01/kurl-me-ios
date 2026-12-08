@@ -1,28 +1,5 @@
 import SwiftUI
 
-/// 이 서버가 주는 노트 주소 — 웹 kurlNoteId, 백엔드 PostNoteQuotes와 같은 규칙(경로 끝 /notes/{id}).
-enum NoteURL {
-    private static let hosts: Set<String> = Set(
-        [Config.blogBase.host, Config.apiBase.host].compactMap { $0?.lowercased() })
-
-    static func id(from raw: String) -> Int64? {
-        guard let url = URL(string: raw.trimmingCharacters(in: .whitespacesAndNewlines)),
-              var host = url.host?.lowercased()
-        else { return nil }
-        if host.hasPrefix("www.") { host = String(host.dropFirst(4)) }
-        guard hosts.contains(host) else { return nil }
-        let parts = url.path.split(separator: "/")
-        guard parts.count >= 2, parts[parts.count - 2] == "notes",
-              parts[parts.count - 1].allSatisfy(\.isASCIIDigit)
-        else { return nil }
-        return Int64(parts[parts.count - 1])
-    }
-}
-
-private extension Character {
-    var isASCIIDigit: Bool { isASCII && isNumber }
-}
-
 extension EnvironmentValues {
     /// 그리고 있는 글이 속한 방. 방 글이 아니면 nil.
     @Entry var postRoomId: Int64? = nil

@@ -346,33 +346,68 @@ extension RoomDetail: Identifiable {}
 
 struct JoinByLinkSheet: View {
     @State private var text = ""
+    @State private var unreadable = false
+    @State private var path: [InviteCode] = []
+    @FocusState private var focused: Bool
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
 
+    private struct InviteCode: Hashable {
+        let value: String
+    }
+
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             Form {
                 Section {
                     TextField("초대 링크나 코드", text: $text)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
+                        .keyboardType(.URL)
+                        .submitLabel(.go)
+                        .focused($focused)
+                        .onSubmit(open)
+                        .accessibilityIdentifier("roomJoin.field")
                 } footer: {
-                    Text("받은 kurl 링크를 붙여 넣으세요.")
+                    if unreadable {
+                        Text("초대 링크를 알아보지 못했어요")
+                            .foregroundStyle(Palette.danger)
+                            .accessibilityIdentifier("roomJoin.unreadable")
+                    } else {
+                        Text("받은 kurl 링크를 붙여 넣으세요.")
+                    }
                 }
             }
             .navigationTitle("초대 링크로 들어가기")
             .navigationBarTitleDisplayMode(.inline)
+            .navigationDestination(for: InviteCode.self) { code in
+                RoomJoinView(code: code.value) { dismiss() }
+            }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("취소") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("열기") {
-                        if let url = URL(string: text.trimmingCharacters(in: .whitespaces)) { openURL(url) }
-                        dismiss()
-                    }
-                    .disabled(text.trimmingCharacters(in: .whitespaces).isEmpty)
+                    Button("열기") { open() }
+                        .disabled(text.trimmingCharacters(in: .whitespaces).isEmpty)
+                        .accessibilityIdentifier("roomJoin.open")
                 }
             }
+            .onChange(of: text) { unreadable = false }
+            .onAppear { focused = true }
         }
         .presentationDetents([.medium])
+    }
+
+    private func open() {
+        guard !text.trimmingCharacters(in: .whitespaces).isEmpty else { return }
+        switch InviteEntry(pasted: text) {
+        case .code(let code):
+            focused = false
+            path = [InviteCode(value: code)]
+        case .web(let url):
+            openURL(url)
+            dismiss()
+        case nil:
+            unreadable = true
+        }
     }
 }

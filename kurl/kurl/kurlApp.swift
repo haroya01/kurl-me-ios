@@ -28,7 +28,10 @@ struct kurlApp: App {
                     .animation(.timingCurve(0.16, 1, 0.3, 1, duration: 0.6), value: showSplash)
                     // 위젯 탭(kurlwidget://…) — 분석·서재·저장 글로 바로. 웰컴이 덮여 있어도
                     // 라우팅은 밑에서 준비되고, 로그인/둘러보기로 막이 걷히면 그 자리다.
-                    .onOpenURL { url in WidgetDeepLink.open(url) }
+                    .onOpenURL { url in IncomingURL.open(url) }
+                    .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
+                        if let url = activity.webpageURL { IncomingURL.open(url) }
+                    }
                 // 첫 실행 1회 웰컴 — 스플래시 뒤에 깔려 있다가 막이 걷히면 드러난다.
                 if showWelcome {
                     WelcomeView(
@@ -71,7 +74,7 @@ struct kurlApp: App {
                 // 검증용 딥링크(--post 등)는 목적지가 명확하니 웰컴 막을 띄우지 않는다 —
                 // 안 그러면 웰컴이 목적 화면을 덮어 터치를 삼킨다.
                 showWelcome = forceWelcome
-                    || (!AuthStore.shared.isSignedIn && !Config.hasDeepLinkEntry)
+                    || (!AuthStore.shared.isSignedIn && !Config.hasDeepLinkEntry && TabRouter.shared.linkOpens == 0)
                 // 첫 피드가 도착하면 바로, 늦어도 상한에 걷는다 — 고정 1.15s 는 피드가 이미 와 있어도 매
                 // 실행에 바닥을 깔았다. 마크 드로잉은 걷히는 페이드와 겹쳐 끝난다.
                 let cap = ContinuousClock.now + .seconds(reduceMotion ? 0.3 : 0.4)
@@ -85,6 +88,7 @@ struct kurlApp: App {
                     welcomeRevealed = true
                 }
             }
+            .onChange(of: TabRouter.shared.linkOpens) { dismissWelcome() }
             // 로그아웃하면 로그인 화면(웰컴)으로 — 페이드로 올라오고 마크 엔트런스가 다시 재생된다.
             .onChange(of: AuthStore.shared.isSignedIn) { wasSignedIn, signedIn in
                 if wasSignedIn && !signedIn {

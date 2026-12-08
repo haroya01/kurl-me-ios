@@ -66,7 +66,7 @@ struct RoomsView: View {
                             items: RoomsMode.allCases,
                             selection: Binding(get: { RoomsMode(rawValue: modeRaw) ?? .byRoom }, set: { modeRaw = $0.rawValue }),
                             label: \.label, moreChoice: nil,
-                            moreLabel: "방 만들기", moreIdentifier: "rooms.create"
+                            moreLabel: "방 만들기", moreIdentifier: "rooms.create", moreSymbol: "plus"
                         ) {
                             Button("새 방 만들기", systemImage: "plus") { creating = CreateRoomRequest(friends: []) }
                             Button("초대 링크로 들어가기", systemImage: "link") { joining = true }
@@ -83,6 +83,7 @@ struct RoomsView: View {
                     #if DEBUG
                     if Config.launchValue(after: "--room-sheet") == "create" { creating = CreateRoomRequest(friends: []) }
                     if Config.launchValue(after: "--room-sheet") == "quick" { quickCreating = true }
+                    if Config.launchValue(after: "--room-sheet") == "join" { joining = true }
                     if let id = Config.launchValue(after: "--room").flatMap(Int64.init) {
                         try? await Task.sleep(for: .milliseconds(800))
                         router.open(id)
@@ -261,14 +262,6 @@ struct RoomsView: View {
             }
             if !suggested.isEmpty {
                 suggestion.padding(.top, 28)
-            }
-            if !rooms.isEmpty {
-                Button("초대 링크로 들어가기") { joining = true }
-                    .typeScale(.meta)
-                    .foregroundStyle(Palette.secondary)
-                    .buttonStyle(.plain)
-                    .padding(.top, suggested.isEmpty ? 28 : 18)
-                    .accessibilityIdentifier("rooms.join")
             }
         }
         .animation(reduceMotion ? nil : Motion.move, value: invitations)

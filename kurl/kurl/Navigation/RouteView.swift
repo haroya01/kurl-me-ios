@@ -16,6 +16,8 @@ struct RouteView: View {
             AuthorBlogView(username: username)
         case let .authorNotes(username):
             AuthorBlogView(username: username, initialTab: .notes)
+        case let .authorTab(username, tab):
+            AuthorBlogView(username: username, initialTab: tab)
         case let .businessCard(username):
             BusinessCardView(username: username)
         case let .series(username, slug):

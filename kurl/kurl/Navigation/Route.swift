@@ -8,6 +8,7 @@ enum Route: Hashable {
     case postSpot(username: String, slug: String, spot: PostSpot)
     case author(username: String)
     case authorNotes(username: String)
+    case authorTab(username: String, tab: AuthorTab)
     /// 명함(/u) — 링크인바이오 면. 블로그(/p)와 같은 정체의 다른 얼굴, 앱 안 화면으로 얹는다.
     case businessCard(username: String)
     case series(username: String, slug: String)

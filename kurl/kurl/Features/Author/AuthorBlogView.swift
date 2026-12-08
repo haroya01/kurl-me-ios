@@ -404,7 +404,8 @@ struct AuthorBlogView: View {
             Color.clear.frame(height: 40)
         } header: {
             ContentTabBar(
-                tabs: tabs, selection: $tab, label: \.label, identifier: { "author.tab.\($0.key)" },
+                tabs: tabs, selection: Binding(get: { shownTab }, set: { tab = $0 }), label: \.label,
+                identifier: { "author.tab.\($0.key)" },
                 background: Palette.readingBg)
         }
     }
