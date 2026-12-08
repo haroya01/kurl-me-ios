@@ -161,13 +161,15 @@ enum MockRooms {
             }
             if method == "GET" { return json(rooms.map(listItem)) }
         }
-        if parts.count == 3, parts[0] == "users", parts[1] == me.username,
-           parts[2] == "followers" || parts[2] == "following" {
-            let people = parts[2] == "followers" ? followers : following
+        if parts.count == 3, parts[0] == "users", parts[2] == "followers" || parts[2] == "following" {
+            let mine = parts[1] == me.username
+            let people = (parts[2] == "followers" ? followers : following).filter { $0.username != parts[1] }
             return json([
                 "items": people.map { p -> [String: Any] in
-                    ["id": p.id, "username": p.username, "bio": NSNull(), "avatarUrl": NSNull(),
-                     "followerCount": 10, "followedByMe": parts[2] == "following"]
+                    let followedByMe = mine
+                        ? parts[2] == "following" : following.contains { $0.username == p.username }
+                    return ["id": p.id, "username": p.username, "bio": NSNull(), "avatarUrl": NSNull(),
+                            "followerCount": 10, "followedByMe": followedByMe]
                 },
                 "page": 0, "size": 20, "hasNext": false,
             ])
