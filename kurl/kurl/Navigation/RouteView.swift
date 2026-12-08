@@ -48,6 +48,42 @@ struct RouteView: View {
             NoteFeedScreen(feed: feed)
         case .topics:
             TopicListView()
+        case let .account(screen):
+            AccountScreenView(screen: screen)
+        }
+    }
+}
+
+struct AccountScreenView: View {
+    let screen: AccountScreen
+
+    var body: some View {
+        switch screen {
+        case .studio: StudioView()
+        case .library: LibraryView()
+        case .settings: SettingsView()
+        case let .postAnalytics(post): PostAnalyticsView(post: post)
+        case let .seriesAnalytics(id, title): SeriesAnalyticsDetailView(seriesId: id, seriesTitle: title)
+        case .bookmarks: BookmarksView()
+        case .noteLists: NoteListsView()
+        case .likedPosts: LikedPostsView()
+        case .subscribedSeries: SubscribedSeriesView()
+        case .subscribedTags: SubscribedTagsView()
+        case .highlights: MyHighlightsView()
+        case .collections: CollectionsListView()
+        case .readingHistory: MyReadingHistoryView()
+        case .profileEdit: ProfileEditView(currentAvatarUrl: AuthStore.shared.me?.avatarUrl)
+        case .notificationPreferences: NotificationPreferencesView()
+        case .notificationPolicy: NotificationPolicyView()
+        case .noteLanguages: NoteLanguagesView()
+        case .scheduledNotes: ScheduledNotesView()
+        case .remoteFollowing: RemoteFollowingView()
+        case .dataExport: DataExportView()
+        case .blockedUsers: BlockedUsersView()
+        case .mutedUsers: MutedUsersView()
+        case .domainBlocks: DomainBlocksView()
+        case .noteFilters: NoteFiltersView()
+        case .serverBlocks: ServerBlocksView()
         }
     }
 }

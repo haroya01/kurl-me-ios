@@ -31,9 +31,7 @@ struct SettingsView: View {
                 RailHeading("계정")
                     .padding(.top, 24)
                     .padding(.bottom, 4)
-                NavigationLink {
-                    ProfileEditView(currentAvatarUrl: auth.me?.avatarUrl)
-                } label: {
+                NavigationLink(value: Route.account(.profileEdit)) {
                     HStack(spacing: 10) {
                         Text("프로필 편집")
                             .typeScale(.body)
@@ -99,9 +97,7 @@ struct SettingsView: View {
             if auth.isSignedIn {
                 // 종류별 뮤트는 인증 설정(내 계정에 저장) — 위 푸시 권한(시스템)과 층이 다르다.
                 Hairline()
-                NavigationLink {
-                    NotificationPreferencesView()
-                } label: {
+                NavigationLink(value: Route.account(.notificationPreferences)) {
                     HStack(spacing: 10) {
                         Text("알림 종류")
                             .typeScale(.body)
@@ -116,9 +112,7 @@ struct SettingsView: View {
                 }
                 .buttonStyle(.plain)
                 Hairline()
-                NavigationLink {
-                    NotificationPolicyView()
-                } label: {
+                NavigationLink(value: Route.account(.notificationPolicy)) {
                     HStack(spacing: 10) {
                         Text("알림 거르기")
                             .typeScale(.body)
@@ -180,9 +174,7 @@ struct SettingsView: View {
                 RailHeading("노트")
                     .padding(.top, 28)
                     .padding(.bottom, 4)
-                NavigationLink {
-                    NoteLanguagesView()
-                } label: {
+                NavigationLink(value: Route.account(.noteLanguages)) {
                     HStack(spacing: 10) {
                         Text("보이는 노트 언어")
                             .typeScale(.body)
@@ -204,9 +196,7 @@ struct SettingsView: View {
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("settings.noteLanguages")
                 Hairline()
-                NavigationLink {
-                    NoteListsView()
-                } label: {
+                NavigationLink(value: Route.account(.noteLists)) {
                     HStack(spacing: 10) {
                         Text("리스트")
                             .typeScale(.body)
@@ -222,9 +212,7 @@ struct SettingsView: View {
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("settings.noteLists")
                 Hairline()
-                NavigationLink {
-                    ScheduledNotesView()
-                } label: {
+                NavigationLink(value: Route.account(.scheduledNotes)) {
                     HStack(spacing: 10) {
                         Text("예약한 노트")
                             .typeScale(.body)
@@ -247,9 +235,7 @@ struct SettingsView: View {
                     .padding(.bottom, 4)
                 FederationSettingRow()
                 Hairline()
-                NavigationLink {
-                    RemoteFollowingView()
-                } label: {
+                NavigationLink(value: Route.account(.remoteFollowing)) {
                     HStack(spacing: 10) {
                         Text("다른 서버 팔로잉")
                             .typeScale(.body)
@@ -265,9 +251,7 @@ struct SettingsView: View {
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("settings.remoteFollowing")
                 Hairline()
-                NavigationLink {
-                    DataExportView()
-                } label: {
+                NavigationLink(value: Route.account(.dataExport)) {
                     HStack(spacing: 10) {
                         Text("가져오기·내보내기")
                             .typeScale(.body)
@@ -288,9 +272,7 @@ struct SettingsView: View {
                 RailHeading("안전")
                     .padding(.top, 28)
                     .padding(.bottom, 4)
-                NavigationLink {
-                    BlockedUsersView()
-                } label: {
+                NavigationLink(value: Route.account(.blockedUsers)) {
                     HStack(spacing: 10) {
                         Text("차단한 사용자")
                             .typeScale(.body)
@@ -305,9 +287,7 @@ struct SettingsView: View {
                 }
                 .buttonStyle(.plain)
                 Hairline()
-                NavigationLink {
-                    MutedUsersView()
-                } label: {
+                NavigationLink(value: Route.account(.mutedUsers)) {
                     HStack(spacing: 10) {
                         Text("뮤트한 사용자")
                             .typeScale(.body)
@@ -323,9 +303,7 @@ struct SettingsView: View {
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("settings.muted")
                 Hairline()
-                NavigationLink {
-                    DomainBlocksView()
-                } label: {
+                NavigationLink(value: Route.account(.domainBlocks)) {
                     HStack(spacing: 10) {
                         Text("차단한 서버")
                             .typeScale(.body)
@@ -341,9 +319,7 @@ struct SettingsView: View {
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("settings.domainBlocks")
                 Hairline()
-                NavigationLink {
-                    NoteFiltersView()
-                } label: {
+                NavigationLink(value: Route.account(.noteFilters)) {
                     HStack(spacing: 10) {
                         Text("키워드 필터")
                             .typeScale(.body)
@@ -360,9 +336,7 @@ struct SettingsView: View {
                 .accessibilityIdentifier("settings.filters")
                 if AuthStore.shared.me?.isAdmin == true {
                     Hairline()
-                    NavigationLink {
-                        ServerBlocksView()
-                    } label: {
+                    NavigationLink(value: Route.account(.serverBlocks)) {
                         HStack(spacing: 10) {
                             Text("서버 관리")
                                 .typeScale(.body)

@@ -245,6 +245,8 @@ struct GlassSegmentSwitcher<T: Hashable & Identifiable, More: View>: View {
 
     private func moreMenu(scale: CGFloat, padding: CGFloat, named: Bool, collapsed: Bool = false) -> some View {
         let active = moreChoice != nil
+        let slopX = 6 + (13 - padding)
+        let slopY: CGFloat = bare ? 12 : 8
         return Menu {
             more
         } label: {
@@ -274,7 +276,11 @@ struct GlassSegmentSwitcher<T: Hashable & Identifiable, More: View>: View {
                 }
             }
             .contentShape(Capsule())
+            .padding(.horizontal, slopX)
+            .padding(.vertical, slopY)
+            .contentShape(Rectangle())
         }
+        .menuHitSlop(horizontal: slopX, vertical: slopY)
         .menuOrder(.fixed)
         // ViewThatFits 후보 안의 Menu 에 buttonStyle 을 달면 iOS 27 에서 처음 그리는 탭의 레이아웃이 끝나지 않는다.
         .tint(active ? Color.primary : Color.secondary)

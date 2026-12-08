@@ -16,7 +16,9 @@ enum MentionAPI {
         try await client.get(
             "/users/me/mention-candidates",
             query: ["q": query, "limit": String(limit)],
-            authenticated: true)
+            as: LossyArray<MentionCandidate>.self,
+            authenticated: true
+        ).wrappedValue
     }
 }
 

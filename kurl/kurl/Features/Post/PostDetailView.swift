@@ -70,6 +70,7 @@ private struct PostDetailReader: View {
     @Environment(\.tabBarVisibility) private var tabBarVisibility
     @Environment(\.tabBarReservedInset) private var tabBarReservedInset
     @Environment(\.readerInSheet) private var inSheet
+    @Environment(\.openNoteRoute) private var openNoteRoute
     @ScaledMetric(relativeTo: .footnote) private var metaUnit: CGFloat = 1
 
     /// 발견 덱이 페이지로 품을 때 true — 같은 화면을 그대로 쓰되, 내비바(제목 스밈·공유)와
@@ -117,7 +118,6 @@ private struct PostDetailReader: View {
     @State private var advancing = false
     /// 내 글을 볼 때만 뜨는 작가 동작 — 편집(에디터)·분석(이 글 성과).
     @State private var editingOwnPost = false
-    @State private var showOwnAnalytics = false
     /// 내 글 파괴적 관리(발행취소·삭제) — 웹 write 관리와 같은 계약. 읽던 자리에서 바로 처리한다(감사 갭 ④).
     @State private var showUnpublishConfirm = false
     @State private var showDeleteConfirm = false
@@ -432,11 +432,6 @@ private struct PostDetailReader: View {
         .navigationDestination(isPresented: $editingOwnPost) {
             if case .loaded(let detail) = model.phase {
                 ComposeView(post: myPost(from: detail), onSaved: {})
-            }
-        }
-        .navigationDestination(isPresented: $showOwnAnalytics) {
-            if case .loaded(let detail) = model.phase {
-                PostAnalyticsView(post: topPost(from: detail))
             }
         }
     }
@@ -754,7 +749,11 @@ private struct PostDetailReader: View {
             quoteInNoteItem
             highlightHowToItem
             highlightToggleItem
-            Button { showOwnAnalytics = true } label: {
+            Button {
+                if case .loaded(let detail) = model.phase {
+                    openNoteRoute?(.account(.postAnalytics(topPost(from: detail))))
+                }
+            } label: {
                 Label("이 글 분석", systemImage: "chart.bar")
             }
             Button { editingOwnPost = true } label: {

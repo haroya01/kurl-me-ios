@@ -132,7 +132,7 @@ struct TopicPostsPage: Decodable {
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         topic = (try? container.decodeIfPresent(Topic.self, forKey: .topic)) ?? nil
-        items = try container.decode([RemoteStreamItem].self, forKey: .items)
+        items = try container.decode(LossyArray<RemoteStreamItem>.self, forKey: .items).wrappedValue
         next = try container.decodeIfPresent(String.self, forKey: .next)
     }
 }

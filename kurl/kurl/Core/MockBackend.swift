@@ -3682,7 +3682,7 @@ enum MockBackend {
             "status": p?.status ?? "PUBLISHED",
             "lifetimeViews": 812, "lifetimeLikes": 41, "windowDays": 30, "windowViews": 624,
             "lifetimeLinkClicks": 57, "windowLinkClicks": 38, "lifetimeFollows": 9, "windowFollows": 4,
-            "daily": daily,
+            "daily": daily, "linkBreakdown": [[String: Any]](),
         ]
     }
 

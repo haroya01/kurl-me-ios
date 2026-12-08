@@ -72,25 +72,16 @@ struct RemoteFollowButton: View {
     }
 }
 
-/// 행 링크는 놓이는 스택의 방식을 따른다 — 값 목적지 스택(검색)은 Route 값, 클로저 링크로 쌓는
-/// 스택(설정)은 클로저. 한 스택에 두 방식을 섞으면 값 링크가 죽는다.
 struct RemoteAccountRow: View {
     @Binding var account: RemoteAccount
-    var linksByValue = true
     var roomy = false
     var inFollowList = false
 
     var body: some View {
         HStack(spacing: inFollowList ? 11 : 12) {
-            Group {
-                if linksByValue {
-                    NavigationLink(value: Route.remoteAccount(id: account.id)) { label }
-                } else {
-                    NavigationLink { RemoteAccountView(accountId: account.id) } label: { label }
-                }
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("remote.row.\(account.acct)")
+            NavigationLink(value: Route.remoteAccount(id: account.id)) { label }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("remote.row.\(account.acct)")
             RemoteFollowButton(account: $account, outlined: true, compact: inFollowList)
         }
         .padding(.vertical, roomy ? 12 : 10)
@@ -508,7 +499,7 @@ struct RemoteFollowingView: View {
             } else {
                 LazyVStack(spacing: 0) {
                     ForEach($accounts) { $account in
-                        RemoteAccountRow(account: $account, linksByValue: false)
+                        RemoteAccountRow(account: $account)
                         if account.id != accounts.last?.id { Hairline() }
                     }
                 }

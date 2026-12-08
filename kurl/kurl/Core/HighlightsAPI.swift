@@ -21,7 +21,8 @@ enum HighlightsAPI {
 
     /// 공개 — 이 글의 모든 하이라이트(attributed). 미로그인도 읽는다.
     static func list(postId: Int64) async throws -> [HighlightView] {
-        let highlights: [HighlightView] = try await client.getAsViewer("/public/posts/\(postId)/highlights")
+        let list: LossyArray<HighlightView> = try await client.getAsViewer("/public/posts/\(postId)/highlights")
+        let highlights = list.wrappedValue
         PostAccess.shared.link(highlights: highlights.map(\.id), to: postId)
         return highlights
     }
@@ -47,7 +48,9 @@ enum HighlightsAPI {
 
     /// 공개 — 한 하이라이트의 답글 스레드(오래된 순). 작성자 메모가 오프너, 답글이 그 아래.
     static func replies(highlightId: Int64) async throws -> [HighlightReplyView] {
-        let replies: [HighlightReplyView] = try await client.getAsViewer("/public/highlights/\(highlightId)/replies")
+        let list: LossyArray<HighlightReplyView> = try await client.getAsViewer(
+            "/public/highlights/\(highlightId)/replies")
+        let replies = list.wrappedValue
         PostAccess.shared.link(replies: replies.map(\.id), ofHighlight: highlightId)
         return replies
     }

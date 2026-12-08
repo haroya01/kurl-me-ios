@@ -271,12 +271,12 @@ enum InteractionsAPI {
     }
 
     static func listMuted() async throws -> [MutedUser] {
-        try await client.get("/users/me/mutes", authenticated: true)
+        try await client.get("/users/me/mutes", as: LossyArray<MutedUser>.self, authenticated: true).wrappedValue
     }
 
     /// 내가 차단한 사용자 목록 — 관리 화면 + 클라이언트 콘텐츠 필터의 소스.
     static func listBlocked() async throws -> [BlockedUser] {
-        try await client.get("/users/me/blocks", authenticated: true)
+        try await client.get("/users/me/blocks", as: LossyArray<BlockedUser>.self, authenticated: true).wrappedValue
     }
 
     private struct Empty: Encodable {}

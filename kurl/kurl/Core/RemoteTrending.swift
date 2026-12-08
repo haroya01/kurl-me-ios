@@ -68,7 +68,7 @@ struct TrendingNote: Decodable, Hashable, Identifiable {
 }
 
 struct TrendingNotePage: Decodable {
-    let items: [TrendingNote]
+    @LossyArray var items: [TrendingNote]
 }
 
 enum RemoteStreamItem: Decodable, Hashable, Identifiable {
@@ -95,7 +95,7 @@ enum RemoteStreamItem: Decodable, Hashable, Identifiable {
 }
 
 struct RemoteStreamPage: Decodable {
-    let items: [RemoteStreamItem]
+    @LossyArray var items: [RemoteStreamItem]
     let next: String?
     let seenFrom: Int?
 }

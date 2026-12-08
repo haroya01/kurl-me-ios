@@ -40103,30 +40103,30 @@
         }
       }
     },
-    "켜면 다른 사람에게 내 팔로워·팔로잉 목록이 보이지 않아요. 수는 원래 나에게만 보여요.": {
+    "켜면 다른 사람에게 내 팔로워·팔로잉 수와 목록이 보이지 않아요.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "When on, others can’t see your followers and following lists. Counts are only ever shown to you."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "オンにすると、他の人にはあなたのフォロワー・フォロー中リストが表示されません。数はもともとあなたにだけ表示されます。"
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Khi bật, người khác sẽ không thấy danh sách người theo dõi và đang theo dõi của bạn. Số lượng vốn chỉ hiển thị với bạn."
+            "value": "When on, others can’t see your follower and following counts or lists."
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "चालू होने पर दूसरे लोग आपकी फ़ॉलोअर्स और फ़ॉलोइंग सूची नहीं देख पाएँगे। संख्या हमेशा सिर्फ़ आपको दिखती है।"
+            "value": "चालू होने पर दूसरे लोग आपके फ़ॉलोअर्स और फ़ॉलोइंग की संख्या और सूची नहीं देख पाएँगे।"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "オンにすると、他の人にはあなたのフォロワー・フォロー中の数とリストが表示されません。"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Khi bật, người khác sẽ không thấy số lượng và danh sách người theo dõi, đang theo dõi của bạn."
           }
         }
       }
@@ -40372,6 +40372,76 @@
           "stringUnit": {
             "state": "translated",
             "value": "व्यू"
+          }
+        }
+      }
+    },
+    "tab.replies": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "답글"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Replies"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "返信"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trả lời"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "जवाब"
+          }
+        }
+      }
+    },
+    "tab.reposts": {
+      "extractionState": "manual",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "리포스트"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reposts"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "リポスト"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đăng lại"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "रीपोस्ट"
           }
         }
       }

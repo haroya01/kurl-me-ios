@@ -57,7 +57,9 @@ enum NotificationPolicyAPI {
     }
 
     static func filtered() async throws -> [FilteredSender] {
-        try await client.get("/notifications/requests", authenticated: true)
+        try await client.get(
+            "/notifications/requests", as: LossyArray<FilteredSender>.self, authenticated: true
+        ).wrappedValue
     }
 
     static func accept(_ sender: FilteredSender) async throws {

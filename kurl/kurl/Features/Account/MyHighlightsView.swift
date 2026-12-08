@@ -105,10 +105,7 @@ struct MyHighlightsView: View {
     private func section(_ group: PostGroup) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             // 글 헤더 — 같은 글의 구절들이 이 아래 모인다. 탭 = 원문.
-            // 클로저형 링크 — 계정 스택 혼용 함정 회피(값 기반은 이 깊이서 항해 안 함).
-            NavigationLink {
-                RouteView(route: .post(username: group.username, slug: group.slug))
-            } label: {
+            NavigationLink(value: Route.post(username: group.username, slug: group.slug)) {
                 HStack(spacing: 6) {
                     Text(group.title)
                         .typeScale(.titleSmall)
@@ -139,10 +136,9 @@ struct MyHighlightsView: View {
     }
 
     private func quoteRow(_ item: MyHighlightView) -> some View {
-        // 클로저형 링크 — 계정 스택 혼용 함정 회피(값 기반은 이 깊이서 항해 안 함).
-        NavigationLink {
-            RouteView(route: .postFocusQuote(username: item.postUsername, slug: item.postSlug, quote: item.quote))
-        } label: {
+        NavigationLink(
+            value: Route.postFocusQuote(username: item.postUsername, slug: item.postSlug, quote: item.quote)
+        ) {
             VStack(alignment: .leading, spacing: 8) {
                 HighlightQuote(
                     quote: item.quote, mine: true, hasThread: hasNote(item), sweeps: false,

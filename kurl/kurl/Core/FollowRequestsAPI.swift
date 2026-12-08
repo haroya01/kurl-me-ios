@@ -69,15 +69,15 @@ enum FollowRequestsAPI {
 
     /// 두 목록의 첫 쪽(각 40)을 함께 받아 요청 시각 최신순으로 섞는다.
     static func pending() async throws -> [FollowRequest] {
-        async let members: [MemberRow] = client.get("/users/me/follow-requests", authenticated: true)
-        async let remotes: [RemoteRow] = client.get("/federation/follow-requests", authenticated: true)
+        async let members: LossyArray<MemberRow> = client.get("/users/me/follow-requests", authenticated: true)
+        async let remotes: LossyArray<RemoteRow> = client.get("/federation/follow-requests", authenticated: true)
         let all =
-            try await members.map {
+            try await members.wrappedValue.map {
                 FollowRequest(
                     origin: .member(username: $0.username), handle: $0.username,
                     displayName: $0.displayName, avatarUrl: $0.avatarUrl, requestedAt: $0.requestedAt)
             }
-            + remotes.map {
+            + remotes.wrappedValue.map {
                 FollowRequest(
                     origin: .remote(id: $0.id), handle: $0.acct, displayName: $0.displayName,
                     avatarUrl: $0.avatarUrl, requestedAt: $0.requestedAt, emojis: $0.emojis)

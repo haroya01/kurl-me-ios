@@ -50,7 +50,7 @@ struct ReadingHistoryEntry: Decodable, Identifiable, Hashable {
 }
 
 struct ReadingHistoryPage: Decodable {
-    let items: [ReadingHistoryEntry]
+    @LossyArray var items: [ReadingHistoryEntry]
     let page: Int
     let size: Int
     let hasNext: Bool
