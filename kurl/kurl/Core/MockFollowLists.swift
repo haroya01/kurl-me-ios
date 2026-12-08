@@ -23,7 +23,9 @@ enum MockFollowLists {
         ]
     }
 
-    static func respond(parts: [String], method: String, query: [URLQueryItem]?, body: Data?) -> Data? {
+    static func respond(
+        parts: [String], method: String, query: [URLQueryItem]?, body: Data?, me: String
+    ) -> Data? {
         guard method == "GET", parts.count == 3, parts[0] == "users",
               parts[2] == "followers" || parts[2] == "following",
               query?.contains(where: { $0.name == "include" && $0.value == "remote" }) == true,
@@ -32,7 +34,7 @@ enum MockFollowLists {
               let locals = page["items"] as? [[String: Any]]
         else { return nil }
         var items: [[String: Any]] = locals.map { $0.merging(["type": "local"]) { _, new in new } }
-        let remotes = parts[2] == "followers" ? remoteFollowers : remoteFollowing
+        let remotes = parts[1] != me ? [] : parts[2] == "followers" ? remoteFollowers : remoteFollowing
         for (index, account) in remotes.enumerated() {
             items.insert(["type": "remote", "account": account], at: min(1 + index * 2, items.count))
         }

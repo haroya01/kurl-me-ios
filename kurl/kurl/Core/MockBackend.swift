@@ -1423,7 +1423,9 @@ enum MockBackend {
         headers: [String: String] = [:]
     ) throws -> Data? {
         let parts = path.split(separator: "/").map(String.init)
-        if let lists = MockFollowLists.respond(parts: parts, method: method, query: query, body: body) {
+        if let lists = MockFollowLists.respond(
+            parts: parts, method: method, query: query, body: body, me: myUsername
+        ) {
             return lists
         }
         if let quotes = try MockRooms.quoteRoutes(parts: parts, method: method, body: body) { return quotes }
@@ -1898,11 +1900,16 @@ enum MockBackend {
                 item["publishedAt"] = iso(post.publishedAt ?? Date())
                 return item
             }
-            let shelf = [
+            var shelf = [
                 feedItem(id: 9201, title: "이름이 곧 경계다", slug: "walk-notes", excerpt: "유키의 노트에서 시작한 글."),
                 feedItem(id: 8201, title: "헥사고날로 갈아탄 지 석 달", slug: "hexagonal-after-3-months"),
                 feedItem(id: 9002, title: "발행된 목 글", slug: "p-mock-2"),
             ]
+            if ProcessInfo.processInfo.arguments.contains("--mock-nameless-author") {
+                var nameless = feedItem(id: 9003, title: "이름 없는 계정의 글", slug: "nameless")
+                nameless["author"] = ["id": 99, "username": NSNull(), "bio": NSNull(), "avatarUrl": NSNull()]
+                shelf.insert(nameless, at: 1)
+            }
             let above = since.map { marker in Array(fresh.prefix { "b\($0["id"] ?? "")" != marker }) } ?? fresh + shelf
             return json([
                 "items": above.map { ["kind": "post", "post": $0] as [String: Any] },

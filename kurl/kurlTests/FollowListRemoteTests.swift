@@ -90,3 +90,30 @@ final class FollowListRemoteTests: XCTestCase {
         XCTAssertNil(status.allFollowing)
     }
 }
+
+@MainActor
+final class FollowListMockTests: XCTestCase {
+    private func list(_ username: String, _ kind: String) throws -> FollowListPage {
+        let data = try MockBackend.respond(
+            path: "users/\(username)/\(kind)", method: "GET",
+            query: [URLQueryItem(name: "include", value: "remote")], body: nil)
+        return try JSONDecoder.blog.decode(
+            FollowListPage.self, from: try XCTUnwrap(data, "\(username) 의 \(kind) 를 목이 모름"))
+    }
+
+    func testAnotherAuthorsListsAnswerWithoutThatAuthorOrMyRemoteAccounts() throws {
+        for kind in ["followers", "following"] {
+            let page = try list("reader_kim", kind)
+
+            XCTAssertFalse(page.localUsers.isEmpty, kind)
+            XCTAssertFalse(page.localUsers.contains { $0.username == "reader_kim" }, kind)
+            XCTAssertEqual(page.items.count, page.localUsers.count, kind)
+        }
+    }
+
+    func testMyOwnListsStillMixInRemoteAccounts() throws {
+        let page = try list("honggildong", "followers")
+
+        XCTAssertGreaterThan(page.items.count, page.localUsers.count)
+    }
+}
