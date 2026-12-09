@@ -26,6 +26,7 @@ struct ToggleCapsuleButton: View {
     var labelStyle: AnyShapeStyle?
     /// 캡슐 시각 높이(~33pt)를 유지한 채 탭 영역만 넓힐 때(44pt 규칙).
     var expandTap: CGFloat?
+    var fillsWidth: Bool
     var action: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -34,7 +35,7 @@ struct ToggleCapsuleButton: View {
     init(
         isOn: Bool, on onLabel: LocalizedStringKey, off offLabel: LocalizedStringKey,
         prominent: Bool? = nil, labelStyle: AnyShapeStyle? = nil, expandTap: CGFloat? = nil,
-        action: @escaping () -> Void
+        fillsWidth: Bool = false, action: @escaping () -> Void
     ) {
         self.isOn = isOn
         self.onLabel = onLabel
@@ -42,6 +43,7 @@ struct ToggleCapsuleButton: View {
         self.prominent = prominent
         self.labelStyle = labelStyle
         self.expandTap = expandTap
+        self.fillsWidth = fillsWidth
         self.action = action
     }
 
@@ -70,7 +72,8 @@ struct ToggleCapsuleButton: View {
             labelStyle ?? (isProminent ? AnyShapeStyle(.white) : AnyShapeStyle(Palette.ink))
         )
         .padding(.horizontal, 16)
-        .padding(.vertical, 8)
+        .padding(.vertical, fillsWidth ? 0 : 8)
+        .frame(maxWidth: fillsWidth ? .infinity : nil, minHeight: fillsWidth ? 44 : nil)
         .contentShape(Capsule())
     }
 }

@@ -190,7 +190,31 @@ struct FollowListsView: View {
     }
 }
 
-/// 탭 가능한 "팔로워 N · 팔로잉 N" — 작가 헤더에 들어가 각 숫자가 해당 목록으로 민다.
+struct ProfileCount: Equatable {
+    enum Kind: Equatable { case followers, following, posts }
+
+    let kind: Kind
+    let number: Int64?
+    var labelOnly = false
+
+    static func line(
+        status: InteractionsAPI.FollowStatus?, postCount: Int?, removedWhenHidden: Bool, followerAdjust: Int64
+    ) -> [ProfileCount] {
+        let hidden = status?.hideFollowerCount ?? false
+        var items: [ProfileCount] = []
+        if !(removedWhenHidden && hidden) {
+            items.append(ProfileCount(
+                kind: .followers, number: status?.allFollowers.map { max(0, $0 + followerAdjust) }, labelOnly: hidden))
+            items.append(ProfileCount(kind: .following, number: status?.allFollowing, labelOnly: hidden))
+        }
+        if let postCount {
+            items.append(ProfileCount(kind: .posts, number: Int64(postCount)))
+        }
+        return items
+    }
+}
+
+/// 탭 가능한 "팔로워 N · 팔로잉 N · 글 N" — 작가 헤더에 들어가 팔로워·팔로잉이 해당 목록으로 민다.
 /// 숫자 GET 이 실패해도 목록 진입로는 살아 있어야 한다(유일한 문) — 그래서 링크는 항상
 /// tappable, 실패 땐 숫자 자리에 "—" 플레이스홀더 + 재시도. FollowButton 과 별개의 공개 status GET.
 struct FollowCountsLink: View {
@@ -199,51 +223,107 @@ struct FollowCountsLink: View {
     var initialStatus: InteractionsAPI.FollowStatus?
     var removedWhenHidden = false
     var followerAdjust: Int64 = 0
+    var postCount: Int?
     @State private var loaded: InteractionsAPI.FollowStatus?
     @State private var failed = false
 
     private var status: InteractionsAPI.FollowStatus? { initialStatus ?? loaded }
-    /// 작가가 팔로워 수를 숨겼는지 — 본인에게는 숫자 없이 라벨만(목록 진입로는 유지), 방문자에게는 줄을 통째로 뺀다.
+    /// 작가가 팔로워 수를 숨겼는지 — 본인에게는 숫자 없이 라벨만(목록 진입로는 유지), 방문자에게는 팔로워·팔로잉을 뺀다.
     private var hidden: Bool { status?.hideFollowerCount ?? false }
-    private var followers: Int64? { status?.allFollowers.map { max(0, $0 + followerAdjust) } }
-    private var followingCount: Int64? { status?.allFollowing }
-
-    var body: some View {
-        if !(removedWhenHidden && hidden) { links }
+    private var items: [ProfileCount] {
+        ProfileCount.line(
+            status: status, postCount: postCount, removedWhenHidden: removedWhenHidden,
+            followerAdjust: followerAdjust)
     }
 
-    private var links: some View {
-        HStack(spacing: 8) {
-            NavigationLink(value: Route.followers(username: username)) {
-                countLabel(String(localized: "팔로워"), followers)
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("follow.followers")
-            Text("·").foregroundStyle(Palette.faint)
-            NavigationLink(value: Route.following(username: username)) {
-                countLabel(String(localized: "팔로잉"), followingCount)
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("follow.following")
-            if failed, !hidden {
-                Button { Task { await load() } } label: {
-                    Image(systemName: "arrow.clockwise")
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(Palette.ink)
-                        .expandTapTarget(8)
+    var body: some View {
+        let items = items
+        let followers = items.first { $0.kind == .followers }?.number
+        if !items.isEmpty {
+            ViewThatFits(in: .horizontal) {
+                row(items)
+                VStack(alignment: .leading, spacing: 6) {
+                    row(items.filter { $0.kind != .posts })
+                    row(items.filter { $0.kind == .posts })
                 }
-                .buttonStyle(.plain)
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(items, id: \.kind) { row([$0]) }
+                }
             }
-            Spacer(minLength: 0)
+            .typeScale(.lede)
+            .foregroundStyle(Palette.secondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            // 로딩 첫 프레임만 숨겨 0→실제값 깜빡임을 막고(실패 땐 플레이스홀더로 보여 줌), 링크 탭은 죽이지 않는다.
+            // 숨김이면 첫 프레임부터 라벨만 보여야 하므로 감추지 않는다.
+            .opacity(!hidden && followers == nil && !failed ? 0 : 1)
+            .animation(Motion.micro, value: followers)
+            .task {
+                if initialStatus == nil { await load() }
+            }
         }
-        .typeScale(.meta)
-        .foregroundStyle(Palette.secondary)
-        // 로딩 첫 프레임만 숨겨 0→실제값 깜빡임을 막고(실패 땐 플레이스홀더로 보여 줌), 링크 탭은 죽이지 않는다.
-        // 숨김이면 첫 프레임부터 라벨만 보여야 하므로 감추지 않는다.
-        .opacity(!hidden && followers == nil && !failed ? 0 : 1)
-        .animation(Motion.micro, value: followers)
-        .task {
-            if initialStatus == nil { await load() }
+    }
+
+    @ViewBuilder
+    private func row(_ items: [ProfileCount]) -> some View {
+        if !items.isEmpty {
+            HStack(spacing: 7) {
+                ForEach(Array(items.enumerated()), id: \.element.kind) { index, item in
+                    if index > 0 { Text(verbatim: "·").foregroundStyle(Palette.faint) }
+                    entry(item)
+                    if item.kind == .following, failed, !hidden {
+                        Button { Task { await load() } } label: {
+                            Image(systemName: "arrow.clockwise")
+                                .font(.system(size: 10, weight: .semibold))
+                                .foregroundStyle(Palette.ink)
+                                .expandTapTarget(8)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func entry(_ item: ProfileCount) -> some View {
+        switch item.kind {
+        case .followers:
+            NavigationLink(value: Route.followers(username: username)) { label(item) }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("follow.followers")
+        case .following:
+            NavigationLink(value: Route.following(username: username)) { label(item) }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("follow.following")
+        case .posts:
+            label(item)
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("author.postCount")
+        }
+    }
+
+    private func label(_ item: ProfileCount) -> some View {
+        HStack(spacing: 4) {
+            Text(word(item.kind))
+            if !item.labelOnly {
+                Text(verbatim: item.number.map { "\($0)" } ?? "—")
+                    .fontWeight(.semibold)
+                    .foregroundStyle(Palette.ink)
+                    .contentTransition(.numericText())
+            }
+        }
+        .lineLimit(1)
+        .fixedSize()
+        .padding(.vertical, 13)
+        .contentShape(Rectangle())
+        .padding(.vertical, -13)
+    }
+
+    private func word(_ kind: ProfileCount.Kind) -> LocalizedStringKey {
+        switch kind {
+        case .followers: "팔로워"
+        case .following: "팔로잉"
+        case .posts: "글"
         }
     }
 
@@ -255,19 +335,6 @@ struct FollowCountsLink: View {
             // 숫자만 못 받았을 뿐 — 링크는 살려 두고, 숫자 자리엔 플레이스홀더 + 재시도.
             if status == nil { failed = true }
         }
-    }
-
-    private func countLabel(_ label: String, _ count: Int64?) -> some View {
-        HStack(spacing: 4) {
-            // 숨김이면 숫자 없이 라벨만(목록 링크는 살아 있다). 미로딩은 "—" 플레이스홀더.
-            Text(hidden ? label : (count.map { "\(label) \($0)" } ?? "\(label) —"))
-                .lineLimit(1)
-                .contentTransition(.numericText())
-            Image(systemName: "chevron.right")
-                .font(.system(size: 9, weight: .semibold))
-                .foregroundStyle(Palette.faint)
-        }
-        .contentShape(Rectangle())
     }
 }
 

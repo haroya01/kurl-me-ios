@@ -15,6 +15,7 @@ struct FollowButton: View {
     /// 팔로잉일 때 옆에 종을 띄워 새 노트마다 알림을 켠다(작가 페이지 머리만).
     private let showsBell: Bool
     private let outlined: Bool
+    private let fillsWidth: Bool
     private let onFollowingChange: ((Bool) -> Void)?
     @ScaledMetric(relativeTo: .headline) private var bellSide: CGFloat = 34
     @ScaledMetric(relativeTo: .headline) private var bellIcon: CGFloat = 14
@@ -22,13 +23,15 @@ struct FollowButton: View {
     /// 호출측이 작가 로드 때 이미 받아 둔 follow status — 같은 GET 을 또 치지 않도록 시드.
     init(
         username: String, showCount: Bool = false, initialStatus: InteractionsAPI.FollowStatus? = nil,
-        showsBell: Bool = false, outlined: Bool = false, onFollowingChange: ((Bool) -> Void)? = nil
+        showsBell: Bool = false, outlined: Bool = false, fillsWidth: Bool = false,
+        onFollowingChange: ((Bool) -> Void)? = nil
     ) {
         _model = State(initialValue: FollowModel(username: username, seed: initialStatus))
         self.showCount = showCount
         self.username = username
         self.showsBell = showsBell
         self.outlined = outlined
+        self.fillsWidth = fillsWidth
         self.onFollowingChange = onFollowingChange
     }
 
@@ -45,7 +48,10 @@ struct FollowButton: View {
             if model.resolved {
                 resolvedContent
             } else {
-                ToggleCapsuleButton(isOn: false, on: "팔로잉", off: "팔로우", expandTap: 6) {}
+                ToggleCapsuleButton(
+                    isOn: false, on: "팔로잉", off: "팔로우", expandTap: fillsWidth ? nil : 6,
+                    fillsWidth: fillsWidth
+                ) {}
                     .hidden()
                     .accessibilityHidden(true)
             }
@@ -62,13 +68,14 @@ struct FollowButton: View {
     }
 
     private var resolvedContent: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: fillsWidth ? 10 : 12) {
             // 캡슐 높이 ~33pt → expandTap 으로 탭 영역만 44pt(시각 크기 유지).
             ToggleCapsuleButton(
                 isOn: model.following || model.requested,
                 on: model.requested ? "요청함" : "팔로잉", off: "팔로우",
                 prominent: outlined ? false : nil,
-                expandTap: 6
+                expandTap: fillsWidth ? nil : 6,
+                fillsWidth: fillsWidth
             ) {
                 if model.requested {
                     confirmWithdraw = true
@@ -102,8 +109,8 @@ struct FollowButton: View {
                 .font(.system(size: bellIcon, weight: .semibold))
                 .foregroundStyle(Palette.ink)
                 .contentTransition(.symbolEffect(.replace))
-                .frame(width: bellSide, height: bellSide)
-                .expandTapTarget(5)
+                .frame(width: fillsWidth ? 44 : bellSide, height: fillsWidth ? 44 : bellSide)
+                .expandTapTarget(fillsWidth ? 0 : 5)
         }
         .buttonStyle(PaperCapsuleStyle(prominent: false))
         .accessibilityLabel("새 노트 알림")
