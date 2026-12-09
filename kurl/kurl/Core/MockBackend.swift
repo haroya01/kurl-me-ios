@@ -526,6 +526,28 @@ enum MockBackend {
         ]
     }
 
+    private static func longTrendingNotes() -> [[String: Any]] {
+        let lines = [
+            "비 온다더니 해가 쨍쨍해서 우산만 들고 다녔다.",
+            "점심에 먹은 칼국수가 아직도 생각난다. 내일 또 가야지.",
+            "지하철에서 읽던 책을 두 정거장 지나쳐서야 덮었다.",
+            "고양이가 키보드 위에서 자는 바람에 오늘 일은 여기까지.",
+            "새로 산 자전거로 한강까지 갔다 왔다. 다리가 후들거린다.",
+            "동네 빵집 소금빵이 열한 시면 다 팔린다는 걸 오늘 알았다.",
+            "주말에 본 전시가 좋아서 도록까지 사 버렸다.",
+            "퇴근길 노을이 예뻐서 한 정거장 먼저 내려 걸었다.",
+        ]
+        let names = ["서연", "도윤", "하린", "지호", "유나", "민재", "소율", "태오"]
+        let rest = (1..<100).map { index in
+            trendingItem(
+                "https://moim.example/users/u\(index)/statuses/\(8000 + index)", lines[index % lines.count],
+                "u\(index)@moim.example", names[index % names.count], ago: TimeInterval(1_800 + index * 420),
+                servers: ["moim.example"], replies: index % 4,
+                extra: ["likeCount": 3 + index % 37, "repostCount": index % 9])
+        }
+        return Array(trendingNotes().prefix(1)) + rest
+    }
+
     private static func mockTopics(reader: String) -> [[String: Any]] {
         func tag(
             _ name: String, _ language: String, people: Int, related: [[String: Any]] = []
@@ -2178,6 +2200,16 @@ enum MockBackend {
             }) {
             case "empty": return json(["items": [] as [Any], "next": NSNull()])
             case "fail": throw APIError.server(status: 503, code: nil, detail: "trending unavailable")
+            case "long":
+                let all = longTrendingNotes()
+                let cursor = query?.first(where: { $0.name == "cursor" })?.value
+                let offset = cursor.flatMap { Int($0.dropFirst()) } ?? 0
+                let limit = min(max(query?.first(where: { $0.name == "limit" })?.value.flatMap(Int.init) ?? 20, 1), 40)
+                let more = offset + limit < all.count
+                return json([
+                    "items": Array(all.dropFirst(offset).prefix(limit)),
+                    "next": more ? "t\(offset + limit)" as Any : NSNull(),
+                ])
             default:
                 guard query?.first(where: { $0.name == "cursor" })?.value == "r" else {
                     return json(["items": trendingNotes(), "next": ProcessInfo.processInfo.arguments.contains("--logged-out") ? NSNull() : "r" as Any])
