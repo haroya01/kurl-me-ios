@@ -527,7 +527,7 @@ enum MockBackend {
     }
 
     private static func longTrendingNotes() -> [[String: Any]] {
-        let lines = [
+        let lines: [String] = [
             "비 온다더니 해가 쨍쨍해서 우산만 들고 다녔다.",
             "점심에 먹은 칼국수가 아직도 생각난다. 내일 또 가야지.",
             "지하철에서 읽던 책을 두 정거장 지나쳐서야 덮었다.",
@@ -537,15 +537,21 @@ enum MockBackend {
             "주말에 본 전시가 좋아서 도록까지 사 버렸다.",
             "퇴근길 노을이 예뻐서 한 정거장 먼저 내려 걸었다.",
         ]
-        let names = ["서연", "도윤", "하린", "지호", "유나", "민재", "소율", "태오"]
-        let rest = (1..<100).map { index in
-            trendingItem(
-                "https://moim.example/users/u\(index)/statuses/\(8000 + index)", lines[index % lines.count],
-                "u\(index)@moim.example", names[index % names.count], ago: TimeInterval(1_800 + index * 420),
-                servers: ["moim.example"], replies: index % 4,
-                extra: ["likeCount": 3 + index % 37, "repostCount": index % 9])
+        let names: [String] = ["서연", "도윤", "하린", "지호", "유나", "민재", "소율", "태오"]
+        var notes: [[String: Any]] = Array(trendingNotes().prefix(1))
+        for index in 1..<100 {
+            let uri: String = "https://moim.example/users/u\(index)/statuses/\(8000 + index)"
+            let acct: String = "u\(index)@moim.example"
+            let ago: TimeInterval = TimeInterval(1_800 + index * 420)
+            let likes: Int = 3 + index % 37
+            let reposts: Int = index % 9
+            let extra: [String: Any] = ["likeCount": likes, "repostCount": reposts]
+            let body: String = lines[index % lines.count]
+            let name: String = names[index % names.count]
+            notes.append(trendingItem(
+                uri, body, acct, name, ago: ago, servers: ["moim.example"], replies: index % 4, extra: extra))
         }
-        return Array(trendingNotes().prefix(1)) + rest
+        return notes
     }
 
     private static func mockTopics(reader: String) -> [[String: Any]] {
@@ -2201,15 +2207,14 @@ enum MockBackend {
             case "empty": return json(["items": [] as [Any], "next": NSNull()])
             case "fail": throw APIError.server(status: 503, code: nil, detail: "trending unavailable")
             case "long":
-                let all = longTrendingNotes()
-                let cursor = query?.first(where: { $0.name == "cursor" })?.value
-                let offset = cursor.flatMap { Int($0.dropFirst()) } ?? 0
-                let limit = min(max(query?.first(where: { $0.name == "limit" })?.value.flatMap(Int.init) ?? 20, 1), 40)
-                let more = offset + limit < all.count
-                return json([
-                    "items": Array(all.dropFirst(offset).prefix(limit)),
-                    "next": more ? "t\(offset + limit)" as Any : NSNull(),
-                ])
+                let all: [[String: Any]] = longTrendingNotes()
+                let cursor: String? = query?.first(where: { $0.name == "cursor" })?.value
+                let offset: Int = cursor.flatMap { Int($0.dropFirst()) } ?? 0
+                let limit = 20
+                let page: [[String: Any]] = Array(all.dropFirst(offset).prefix(limit))
+                let next: Any = offset + limit < all.count ? "t\(offset + limit)" : NSNull()
+                let reply: [String: Any] = ["items": page, "next": next]
+                return json(reply)
             default:
                 guard query?.first(where: { $0.name == "cursor" })?.value == "r" else {
                     return json(["items": trendingNotes(), "next": ProcessInfo.processInfo.arguments.contains("--logged-out") ? NSNull() : "r" as Any])
