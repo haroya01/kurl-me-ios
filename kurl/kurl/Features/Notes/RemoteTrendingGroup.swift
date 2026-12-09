@@ -24,12 +24,12 @@ final class TrendingNoteActions {
     private var serverLiked: Bool?
     private var serverReposted: Bool?
 
-    var likeCount: Int64 {
-        max(item.likeCount + (liked ? 1 : 0) - (likedAtResolve ? 1 : 0), 0)
+    func likeCount(over shown: Int64) -> Int64 {
+        max(shown + (liked ? 1 : 0) - (likedAtResolve ? 1 : 0), 0)
     }
 
-    var repostCount: Int64 {
-        max((item.repostCount ?? 0) + (reposted ? 1 : 0) - (repostedAtResolve ? 1 : 0), 0)
+    func repostCount(over shown: Int64?) -> Int64 {
+        max((shown ?? 0) + (reposted ? 1 : 0) - (repostedAtResolve ? 1 : 0), 0)
     }
 
     init(item: TrendingNote, signedIn: @escaping @MainActor () -> Bool = { AuthStore.shared.isSignedIn }) {
@@ -124,6 +124,52 @@ final class TrendingNoteActions {
     }
 }
 
+@MainActor
+final class TrendingNoteActionsStore {
+    static let shared = TrendingNoteActionsStore()
+
+    private struct Entry {
+        let actions: TrendingNoteActions
+        var used: Int
+    }
+
+    private let limit: Int
+    private let make: @MainActor (TrendingNote) -> TrendingNoteActions
+    private var held: [String: Entry] = [:]
+    private var clock = 0
+
+    init(
+        limit: Int = 300,
+        make: @escaping @MainActor (TrendingNote) -> TrendingNoteActions = { TrendingNoteActions(item: $0) }
+    ) {
+        self.limit = limit
+        self.make = make
+    }
+
+    func actions(for item: TrendingNote) -> TrendingNoteActions {
+        clock += 1
+        if let kept = held[item.uri]?.actions {
+            held[item.uri]?.used = clock
+            return kept
+        }
+        let made = make(item)
+        held[item.uri] = Entry(actions: made, used: clock)
+        if held.count > limit { evict(sparing: item.uri) }
+        return made
+    }
+
+    func reset() {
+        held = [:]
+    }
+
+    private func evict(sparing fresh: String) {
+        let others = held.filter { $0.key != fresh }
+        let untouched = others.filter { $0.value.actions.local == nil }
+        let oldest = (untouched.isEmpty ? others : untouched).min { $0.value.used < $1.value.used }
+        if let oldest { held[oldest.key] = nil }
+    }
+}
+
 struct TrendingNoteRow: View {
     let item: TrendingNote
     var showsContext = true
@@ -145,11 +191,13 @@ struct TrendingNoteRow: View {
         self.item = item
         self.showsContext = showsContext
         self.marker = context
-        _actions = State(initialValue: TrendingNoteActions(item: item))
+        _actions = State(initialValue: TrendingNoteActionsStore.shared.actions(for: item))
     }
 
     private var unit: CGFloat { min(scale, 1.8) }
     private static let actionBox: CGFloat = 22
+    private var likeCount: Int64 { actions.likeCount(over: item.likeCount) }
+    private var repostCount: Int64 { actions.repostCount(over: item.repostCount) }
 
     var body: some View {
         NoteRowView(
@@ -188,15 +236,15 @@ struct TrendingNoteRow: View {
                 HStack(spacing: 4) {
                     NoteGlyphView(glyph: .heart, active: actions.liked, size: Self.actionBox * unit)
                         .modifier(GlyphPop(trigger: reduceMotion ? false : actions.liked))
-                    if actions.likeCount > 0 {
-                        Text("\(actions.likeCount)")
+                    if likeCount > 0 {
+                        Text("\(likeCount)")
                             .monospacedDigit()
-                            .contentTransition(.numericText(value: Double(actions.likeCount)))
+                            .contentTransition(.numericText(value: Double(likeCount)))
                     }
                 }
                 .typeScale(.lede)
                 .foregroundStyle(actions.liked ? Palette.accent : Palette.ink)
-                .animation(reduceMotion ? nil : Motion.move, value: actions.likeCount)
+                .animation(reduceMotion ? nil : Motion.move, value: likeCount)
                 .expandTapTarget()
             }
             .buttonStyle(.plain)
@@ -233,15 +281,15 @@ struct TrendingNoteRow: View {
                 HStack(spacing: 4) {
                     NoteGlyphView(glyph: .repost, active: actions.reposted, size: Self.actionBox * unit)
                         .modifier(GlyphPop(trigger: reduceMotion ? false : actions.reposted))
-                    if actions.repostCount > 0 {
-                        Text("\(actions.repostCount)")
+                    if repostCount > 0 {
+                        Text("\(repostCount)")
                             .monospacedDigit()
-                            .contentTransition(.numericText(value: Double(actions.repostCount)))
+                            .contentTransition(.numericText(value: Double(repostCount)))
                     }
                 }
                 .typeScale(.lede)
                 .foregroundStyle(actions.reposted ? Palette.accent : Palette.ink)
-                .animation(reduceMotion ? nil : Motion.move, value: actions.repostCount)
+                .animation(reduceMotion ? nil : Motion.move, value: repostCount)
                 .padding(12)
                 .contentShape(Rectangle())
             }

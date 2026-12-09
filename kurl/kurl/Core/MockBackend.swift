@@ -341,7 +341,7 @@ enum MockBackend {
                 "emojis": minaNameEmojis,
             ] as [String: Any],
             "media": [] as [Any], "quotedPost": NSNull(), "inReplyToId": NSNull(),
-            "replyCount": 0, "repostCount": 0, "repostedByMe": false,
+            "replyCount": 0, "repostCount": 0, "repostedByMe": repostedNotes["honggildong"]?.contains(9600) == true,
             "bookmarkedByMe": bookmarkedNotes.contains(9600), "quoteCount": 0,
             "linkPreview": NSNull(), "mentions": [] as [String], "contentWarning": NSNull(),
             "sensitive": false, "pinned": false, "visibility": "public", "poll": NSNull(),
@@ -391,6 +391,7 @@ enum MockBackend {
             view["createdAt"] = iso(Date().addingTimeInterval(-ago))
             view["likeCount"] = NSNull()
             view["likedByMe"] = likedNotes.contains(id)
+            view["repostedByMe"] = repostedNotes["honggildong"]?.contains(id) == true
             view["bookmarkedByMe"] = bookmarkedNotes.contains(id)
             view["author"] = author
             view["media"] = media
@@ -2107,7 +2108,9 @@ enum MockBackend {
                 }
                 return json(["liked": likedNotes.contains(nid), "likeCount": notes[idx].likeCount])
             }
-            return json(["liked": method == "PUT", "likeCount": 0])
+            if method == "PUT" { likedNotes.insert(nid) }
+            if method == "DELETE" { likedNotes.remove(nid) }
+            return json(["liked": likedNotes.contains(nid), "likeCount": 0])
         }
 
         if parts == ["notes", "scheduled"] {
