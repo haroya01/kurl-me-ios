@@ -969,7 +969,8 @@ struct NoteRowView: View {
     private var viewerActions: NoteViewerActions? {
         guard detached == nil else { return nil }
         return NoteViewerActions(
-            note: note, engagement: engagement, shareURL: shareURL, onReplied: { replied($0) }, onQuoted: onQuoted)
+            note: note, engagement: engagement, shareURL: shareURL, onReplied: { replied($0) }, onQuoted: onQuoted,
+            onEngaged: { onChange(current) })
     }
 
     @ViewBuilder private var quotedAttachments: some View {
@@ -1255,10 +1256,17 @@ struct NoteRowView: View {
 
     private func settle(_ outcome: NoteEngagement.Outcome, signIn message: LocalizedStringKey) {
         switch outcome {
-        case .done: break
+        case .done: onChange(current)
         case .signIn: askLogin(message)
         case .failed(let text): ToastCenter.shared.show(text)
         }
+    }
+
+    private var current: Note {
+        var next = engagement.applied(to: note)
+        next.bookmarkedByMe = bookmarked
+        next.conversationMuted = conversationMuted
+        return next
     }
 
     private func togglePin() async {
@@ -1285,6 +1293,7 @@ struct NoteRowView: View {
         bookmarked = target
         do {
             _ = try await NoteAPI.setBookmark(id: note.id, on: target)
+            onChange(current)
             ToastCenter.shared.show(String(localized: target ? "북마크에 넣었어요" : "북마크에서 뺐어요"))
         } catch {
             bookmarked = !target
@@ -1297,6 +1306,7 @@ struct NoteRowView: View {
         conversationMuted = target
         do {
             _ = try await NoteAPI.setConversationMuted(id: note.id, on: target)
+            onChange(current)
             ToastCenter.shared.show(String(localized: target
                 ? "이 대화의 알림을 껐어요"
                 : "이 대화의 알림을 다시 받아요"))

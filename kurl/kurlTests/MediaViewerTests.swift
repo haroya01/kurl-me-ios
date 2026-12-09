@@ -288,4 +288,24 @@ final class NoteEngagementTests: XCTestCase {
         XCTAssertTrue(subject.reposted)
         XCTAssertEqual(subject.repostCount, 1)
     }
+
+    func testWhatWasPressedTravelsWithTheNoteSoARowMadeAgainStillShowsIt() async {
+        let shown = note(liked: false, likes: 2, reposted: false, reposts: 1)
+        let subject = engagement(shown, like: { _, _ in 3 }, repost: { _, _ in 2 })
+        _ = await subject.toggleLike()
+        _ = await subject.toggleRepost()
+
+        let kept = subject.applied(to: shown)
+        let again = engagement(kept)
+        subject.sync(kept.addingReply())
+
+        XCTAssertEqual(kept.likedByMe, true)
+        XCTAssertEqual(kept.repostedByMe, true)
+        for row in [again, subject] {
+            XCTAssertTrue(row.liked)
+            XCTAssertEqual(row.likeCount, 3)
+            XCTAssertTrue(row.reposted)
+            XCTAssertEqual(row.repostCount, 2)
+        }
+    }
 }

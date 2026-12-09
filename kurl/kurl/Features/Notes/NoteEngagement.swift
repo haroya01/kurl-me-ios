@@ -43,6 +43,15 @@ nonisolated final class NoteEngagement {
         repostCount = note.repostCount
     }
 
+    @MainActor func applied(to note: Note) -> Note {
+        var next = note
+        next.likedByMe = liked
+        next.likeCount = likeCount
+        next.repostedByMe = reposted
+        next.repostCount = repostCount
+        return next
+    }
+
     @MainActor func toggleLike() async -> Outcome {
         guard signedIn() else { return .signIn }
         let target = !liked

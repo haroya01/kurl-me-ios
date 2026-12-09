@@ -386,6 +386,31 @@ final class RoomInviteRequestTests: XCTestCase {
         InviteServer.reset()
     }
 
+    private static var kept: [AnyObject] = []
+
+    func testReplacingARoomNoteKeepsTheRepliesShownUnderIt() async throws {
+        InviteServer.script("GET /rooms/7/items", 200, #"""
+        {"items":[{"kind":"note","note":
+          {"id":9701,"body":"이번 주 모임 어디서 해요?","createdAt":"2026-12-01T09:00:00Z","editedAt":null,
+           "likeCount":null,"likedByMe":false,
+           "author":{"id":2,"username":"haruka","bio":null,"avatarUrl":null},
+           "media":[],"quotedPost":null,"inReplyToId":null,"replyCount":1,"repostCount":null,"repostedByMe":false,
+           "quotedNote":null,"linkPreview":null},
+          "replies":[{"id":9702,"author":{"id":3,"username":"yuki_dev","bio":null,"avatarUrl":null},"body":"역 앞 카페요"}]}],
+         "next":null}
+        """#)
+        let model = RoomItemsModel(.room(7))
+        Self.kept.append(model)
+        await model.reload()
+
+        var liked = try XCTUnwrap(model.items.first?.note)
+        liked.likedByMe = true
+        model.replaced(liked)
+
+        XCTAssertEqual(model.items.first?.note?.likedByMe, true)
+        XCTAssertEqual(model.items.first?.replies.map(\.body), ["역 앞 카페요"])
+    }
+
     func testTheLandingIsReadWithoutSigningInAndJoiningCarriesTheToken() async throws {
         InviteServer.script(
             "GET /public/room-invites/r100x", 200,
