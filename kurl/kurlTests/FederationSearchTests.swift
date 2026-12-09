@@ -749,8 +749,14 @@ final class RemoteTrendingTests: XCTestCase {
         try JSONDecoder.blog.decode(TrendingNotePage.self, from: Data(Self.trending.utf8)).items
     }
 
+    private lazy var marks: NoteMarkStore = {
+        let marks = NoteMarkStore()
+        Self.kept.append(marks)
+        return marks
+    }()
+
     private func actions(_ item: TrendingNote, signedIn: Bool = true) -> TrendingNoteActions {
-        let actions = TrendingNoteActions(item: item, signedIn: { signedIn })
+        let actions = TrendingNoteActions(item: item, marks: marks, signedIn: { signedIn })
         Self.kept.append(actions)
         return actions
     }
@@ -953,7 +959,7 @@ final class RemoteTrendingTests: XCTestCase {
         XCTAssertEqual(note.id, 9600)
         XCTAssertEqual(opened, liked)
         XCTAssertTrue(act.liked)
-        XCTAssertEqual(act.likeCount, 121)
+        XCTAssertEqual(act.likeCount(over: 120), 121)
         XCTAssertEqual(ScriptedFederation.paths, ["/api/v1/federation/resolve", "/api/v1/notes/9600/like"])
         XCTAssertEqual(
             ScriptedFederation.requests.first?.url?.query(percentEncoded: false),
@@ -971,7 +977,7 @@ final class RemoteTrendingTests: XCTestCase {
         _ = await act.toggleLike()
 
         XCTAssertTrue(act.liked)
-        XCTAssertEqual(act.likeCount, 120)
+        XCTAssertEqual(act.likeCount(over: 120), 120)
         XCTAssertEqual(ScriptedFederation.paths, ["/api/v1/federation/resolve"])
     }
 
@@ -1000,7 +1006,7 @@ final class RemoteTrendingTests: XCTestCase {
         let tapped = Task { await act.toggleLike() }
         await Task.yield()
         XCTAssertTrue(act.liked, "하트는 서버를 기다리지 않는다")
-        XCTAssertEqual(act.likeCount, 121)
+        XCTAssertEqual(act.likeCount(over: 120), 121)
         _ = await tapped.value
 
         XCTAssertTrue(act.liked)
@@ -1018,7 +1024,7 @@ final class RemoteTrendingTests: XCTestCase {
 
         XCTAssertEqual(outcome, .failed(String(localized: "좋아요를 반영하지 못했어요")))
         XCTAssertFalse(act.liked)
-        XCTAssertEqual(act.likeCount, 120)
+        XCTAssertEqual(act.likeCount(over: 120), 120)
     }
 
     func testAnUnresolvableNoteTurnsTheHeartBack() async throws {
@@ -1028,7 +1034,7 @@ final class RemoteTrendingTests: XCTestCase {
         _ = await act.toggleLike()
 
         XCTAssertFalse(act.liked)
-        XCTAssertEqual(act.likeCount, 120)
+        XCTAssertEqual(act.likeCount(over: 120), 120)
     }
 
     func testRepostingATrendingNoteResolvesItThenRepostsTheLocalCopy() async throws {
@@ -1046,7 +1052,7 @@ final class RemoteTrendingTests: XCTestCase {
         guard case .done(let note) = outcome else { return XCTFail("\(outcome)") }
         XCTAssertEqual(note.id, 9600)
         XCTAssertTrue(act.reposted)
-        XCTAssertEqual(act.repostCount, 41)
+        XCTAssertEqual(act.repostCount(over: 40), 41)
         XCTAssertEqual(ScriptedFederation.paths, ["/api/v1/federation/resolve", "/api/v1/notes/9600/repost"])
         XCTAssertEqual(ScriptedFederation.requests.last?.httpMethod, "PUT")
     }
@@ -1059,6 +1065,88 @@ final class RemoteTrendingTests: XCTestCase {
 
         XCTAssertEqual(outcome, .failed(String(localized: "\("planet.moe") 서버에서 찾지 못했어요")))
         XCTAssertNil(act.local)
+    }
+
+    private func store(limit: Int = 300) -> TrendingNoteActionsStore {
+        let store = TrendingNoteActionsStore(limit: limit) { [marks] item in
+            let made = TrendingNoteActions(item: item, marks: marks, signedIn: { true })
+            Self.kept.append(made)
+            return made
+        }
+        Self.kept.append(store)
+        return store
+    }
+
+    private func items(replacing old: String, with new: String) throws -> [TrendingNote] {
+        let json = Self.trending.replacingOccurrences(of: old, with: new)
+        return try JSONDecoder.blog.decode(TrendingNotePage.self, from: Data(json.utf8)).items
+    }
+
+    func testALikeAndARepostAreStillShownByARowMadeAgain() async throws {
+        serve([
+            "/federation/resolve": .json(200, Self.localNote.replacingOccurrences(of: "LIKED", with: "false")),
+            "/notes/9600/like": .json(200, #"{"liked":true,"likeCount":1}"#),
+            "/notes/9600/repost": .json(200, #"{"reposted":true,"repostCount":1}"#),
+        ])
+        let held = store()
+        let first = held.actions(for: try items()[0])
+        _ = await first.toggleLike()
+        _ = await first.toggleRepost()
+
+        let refreshed = try items(replacing: #""likeCount":120"#, with: #""likeCount":135"#)[0]
+        let again = held.actions(for: refreshed)
+        let opened = await again.localNote()
+
+        XCTAssertTrue(again.liked)
+        XCTAssertTrue(again.reposted)
+        XCTAssertEqual(again.likeCount(over: refreshed.likeCount), 136)
+        XCTAssertEqual(again.repostCount(over: refreshed.repostCount), 41)
+        guard case .done(let note) = opened else { return XCTFail("\(opened)") }
+        XCTAssertEqual(note.id, 9600)
+        XCTAssertEqual(ScriptedFederation.paths, [
+            "/api/v1/federation/resolve", "/api/v1/notes/9600/like", "/api/v1/notes/9600/repost",
+        ])
+    }
+
+    func testALikeOnTheOpenedCopyShowsOnTheTrendingRowAndTheOtherWayRound() async throws {
+        serve([
+            "/federation/resolve": .json(200, Self.localNote.replacingOccurrences(of: "LIKED", with: "false")),
+            "/notes/9600/like": .json(200, #"{"liked":false,"likeCount":0}"#),
+        ])
+        let row = actions(try items()[0])
+        guard case .done(let copy) = await row.localNote() else { return XCTFail("resolve") }
+        let detail = NoteEngagement(copy, marks: marks, signedIn: { true }, like: { _, _ in 1 })
+
+        _ = await detail.toggleLike()
+
+        XCTAssertTrue(row.liked)
+        XCTAssertEqual(row.likeCount(over: 120), 121)
+
+        _ = await row.toggleLike()
+
+        XCTAssertFalse(detail.liked)
+        XCTAssertFalse(row.liked)
+        XCTAssertEqual(row.likeCount(over: 120), 120)
+        XCTAssertEqual(ScriptedFederation.requests.last?.httpMethod, "DELETE")
+    }
+
+    func testTheStoreLetsGoOfUntouchedNotesFirstAndOfEverythingOnSignOut() async throws {
+        serve(["/federation/resolve": .json(200, Self.localNote.replacingOccurrences(of: "LIKED", with: "true"))])
+        let held = store(limit: 2)
+        let shown = try items()
+        let later = try items(replacing: "statuses/3301", with: "statuses/3302")[1]
+
+        let opened = held.actions(for: shown[0])
+        _ = await opened.localNote()
+        let untouched = held.actions(for: shown[1])
+        _ = held.actions(for: later)
+
+        XCTAssertTrue(held.actions(for: shown[0]) === opened)
+        XCTAssertFalse(held.actions(for: shown[1]) === untouched)
+
+        held.reset()
+
+        XCTAssertFalse(held.actions(for: shown[0]) === opened)
     }
 }
 

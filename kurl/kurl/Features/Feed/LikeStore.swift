@@ -14,6 +14,7 @@ final class LikeStore {
     /// 퀵액션 좋아요의 낙관 카운트 — 누르던 순간 카드가 보여주던 서버 값을 기준으로 기록한다.
     /// 목록 응답이 새 숫자를 들고 오면(기준값과 달라지면) 자동 은퇴해 중복 가산이 없다.
     private var countBumps: [String: Int64] = [:]
+    @ObservationIgnored private var seenCounts: [String: (count: Int64, liked: Bool)] = [:]
     private var hydrated = false
     private var hydrating = false
 
@@ -40,10 +41,24 @@ final class LikeStore {
         return server == base ? base + 1 : server
     }
 
+    func see(username: String, slug: String, count: Int64, likedByMe: Bool?) {
+        let key = Self.key(username, slug)
+        guard seenCounts[key]?.count != count else { return }
+        if likedByMe == true, !refs.contains(key) { refs.insert(key) }
+        seenCounts[key] = (count, refs.contains(key))
+    }
+
+    func shownCount(username: String, slug: String, server: Int64) -> Int64 {
+        let key = Self.key(username, slug)
+        guard let seen = seenCounts[key], seen.count == server else { return server }
+        return max(server + (refs.contains(key) ? 1 : 0) - (seen.liked ? 1 : 0), 0)
+    }
+
     /// 로그아웃 시 — 다음 로그인 사용자가 이전 사용자의 좋아요 표식을 보지 않게.
     func reset() {
         refs = []
         countBumps = [:]
+        seenCounts = [:]
         hydrated = false
     }
 

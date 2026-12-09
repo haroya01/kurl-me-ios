@@ -341,7 +341,7 @@ enum MockBackend {
                 "emojis": minaNameEmojis,
             ] as [String: Any],
             "media": [] as [Any], "quotedPost": NSNull(), "inReplyToId": NSNull(),
-            "replyCount": 0, "repostCount": 0, "repostedByMe": false,
+            "replyCount": 0, "repostCount": 0, "repostedByMe": repostedNotes["honggildong"]?.contains(9600) == true,
             "bookmarkedByMe": bookmarkedNotes.contains(9600), "quoteCount": 0,
             "linkPreview": NSNull(), "mentions": [] as [String], "contentWarning": NSNull(),
             "sensitive": false, "pinned": false, "visibility": "public", "poll": NSNull(),
@@ -391,6 +391,7 @@ enum MockBackend {
             view["createdAt"] = iso(Date().addingTimeInterval(-ago))
             view["likeCount"] = NSNull()
             view["likedByMe"] = likedNotes.contains(id)
+            view["repostedByMe"] = repostedNotes["honggildong"]?.contains(id) == true
             view["bookmarkedByMe"] = bookmarkedNotes.contains(id)
             view["author"] = author
             view["media"] = media
@@ -523,6 +524,34 @@ enum MockBackend {
             trendingItem("https://mastodon.social/users/alice/statuses/6601", "Morning light over the harbour.",
                  "alice@mastodon.social", "Alice", ago: 26_000, servers: ["mastodon.social"], language: "en"),
         ]
+    }
+
+    private static func longTrendingNotes() -> [[String: Any]] {
+        let lines: [String] = [
+            "비 온다더니 해가 쨍쨍해서 우산만 들고 다녔다.",
+            "점심에 먹은 칼국수가 아직도 생각난다. 내일 또 가야지.",
+            "지하철에서 읽던 책을 두 정거장 지나쳐서야 덮었다.",
+            "고양이가 키보드 위에서 자는 바람에 오늘 일은 여기까지.",
+            "새로 산 자전거로 한강까지 갔다 왔다. 다리가 후들거린다.",
+            "동네 빵집 소금빵이 열한 시면 다 팔린다는 걸 오늘 알았다.",
+            "주말에 본 전시가 좋아서 도록까지 사 버렸다.",
+            "퇴근길 노을이 예뻐서 한 정거장 먼저 내려 걸었다.",
+        ]
+        let names: [String] = ["서연", "도윤", "하린", "지호", "유나", "민재", "소율", "태오"]
+        var notes: [[String: Any]] = Array(trendingNotes().prefix(1))
+        for index in 1..<100 {
+            let uri: String = "https://moim.example/users/u\(index)/statuses/\(8000 + index)"
+            let acct: String = "u\(index)@moim.example"
+            let ago: TimeInterval = TimeInterval(1_800 + index * 420)
+            let likes: Int = 3 + index % 37
+            let reposts: Int = index % 9
+            let extra: [String: Any] = ["likeCount": likes, "repostCount": reposts]
+            let body: String = lines[index % lines.count]
+            let name: String = names[index % names.count]
+            notes.append(trendingItem(
+                uri, body, acct, name, ago: ago, servers: ["moim.example"], replies: index % 4, extra: extra))
+        }
+        return notes
     }
 
     private static func mockTopics(reader: String) -> [[String: Any]] {
@@ -2107,7 +2136,9 @@ enum MockBackend {
                 }
                 return json(["liked": likedNotes.contains(nid), "likeCount": notes[idx].likeCount])
             }
-            return json(["liked": method == "PUT", "likeCount": 0])
+            if method == "PUT" { likedNotes.insert(nid) }
+            if method == "DELETE" { likedNotes.remove(nid) }
+            return json(["liked": likedNotes.contains(nid), "likeCount": 0])
         }
 
         if parts == ["notes", "scheduled"] {
@@ -2175,6 +2206,15 @@ enum MockBackend {
             }) {
             case "empty": return json(["items": [] as [Any], "next": NSNull()])
             case "fail": throw APIError.server(status: 503, code: nil, detail: "trending unavailable")
+            case "long":
+                let all: [[String: Any]] = longTrendingNotes()
+                let cursor: String? = query?.first(where: { $0.name == "cursor" })?.value
+                let offset: Int = cursor.flatMap { Int($0.dropFirst()) } ?? 0
+                let limit = 20
+                let page: [[String: Any]] = Array(all.dropFirst(offset).prefix(limit))
+                let next: Any = offset + limit < all.count ? "t\(offset + limit)" : NSNull()
+                let reply: [String: Any] = ["items": page, "next": next]
+                return json(reply)
             default:
                 guard query?.first(where: { $0.name == "cursor" })?.value == "r" else {
                     return json(["items": trendingNotes(), "next": ProcessInfo.processInfo.arguments.contains("--logged-out") ? NSNull() : "r" as Any])
