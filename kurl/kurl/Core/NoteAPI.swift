@@ -468,17 +468,17 @@ struct Note: Decodable, Identifiable, Hashable {
     let createdAt: Date?
     let editedAt: Date?
     /// 작성자 본인에게만 숫자, 남에게는 nil(좋아요 수 비공개).
-    var likeCount: Int64?
+    let likeCount: Int64?
     /// 비로그인 읽기면 nil.
-    var likedByMe: Bool?
+    let likedByMe: Bool?
     let author: Author
     let media: [NoteMedia]
     let quotedPost: QuotedPost?
     let inReplyToId: Int64?
     var replyCount: Int64
     /// 좋아요 수처럼 작성자 본인에게만 숫자.
-    var repostCount: Int64?
-    var repostedByMe: Bool?
+    let repostCount: Int64?
+    let repostedByMe: Bool?
     let quotedNote: QuotedNote?
     /// 첫 주소의 Open Graph 카드 — 서버가 올린 뒤 비동기로 채운다.
     var linkPreview: NoteLinkPreview?

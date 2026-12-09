@@ -6,7 +6,6 @@ struct NoteViewerActions: View {
     let shareURL: URL?
     let onReplied: (Note) -> Void
     var onQuoted: ((Note) -> Void)?
-    var onEngaged: () -> Void = {}
 
     @State private var replying = false
     @State private var quoting = false
@@ -188,7 +187,7 @@ struct NoteViewerActions: View {
 
     private func settle(_ outcome: NoteEngagement.Outcome, signIn message: LocalizedStringKey) {
         switch outcome {
-        case .done: onEngaged()
+        case .done: break
         case .signIn: askLogin(message)
         case .failed(let text): ToastCenter.shared.show(text)
         }

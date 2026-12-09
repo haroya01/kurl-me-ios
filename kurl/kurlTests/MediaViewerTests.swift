@@ -203,12 +203,20 @@ final class NoteEngagementTests: XCTestCase {
             inReplyToId: nil, replyCount: 0, repostCount: reposts, repostedByMe: reposted, quotedNote: nil)
     }
 
+    private static var kept: [AnyObject] = []
+
+    private func store() -> NoteMarkStore {
+        let store = NoteMarkStore()
+        Self.kept.append(store)
+        return store
+    }
+
     private func engagement(
-        _ note: Note, signedIn: Bool = true,
+        _ note: Note, marks: NoteMarkStore? = nil, signedIn: Bool = true,
         like: @escaping (Int64, Bool) async throws -> Int64 = { _, _ in 0 },
         repost: @escaping (Int64, Bool) async throws -> Int64 = { _, _ in 0 }
     ) -> NoteEngagement {
-        NoteEngagement(note, signedIn: { signedIn }, like: like, repost: repost)
+        NoteEngagement(note, marks: marks ?? store(), signedIn: { signedIn }, like: like, repost: repost)
     }
 
     func testALikeShowsBeforeTheServerAnswersAndThenTakesItsCount() async {
@@ -278,34 +286,83 @@ final class NoteEngagementTests: XCTestCase {
         XCTAssertEqual(broken.repostCount, 5)
     }
 
-    func testANewCopyOfTheNoteResetsTheState() async {
+    func testACopyOfTheNoteBringsWhatWasNotPressedAndNeverUndoesWhatWas() async {
         let subject = engagement(note(liked: false, likes: 2), like: { _, _ in 3 })
         _ = await subject.toggleLike()
         subject.sync(note(liked: false, likes: 7, reposted: true, reposts: 1))
 
-        XCTAssertFalse(subject.liked)
-        XCTAssertEqual(subject.likeCount, 7)
+        XCTAssertTrue(subject.liked)
+        XCTAssertEqual(subject.likeCount, 3)
         XCTAssertTrue(subject.reposted)
         XCTAssertEqual(subject.repostCount, 1)
+
+        subject.sync(note(liked: true, likes: 8, reposted: true, reposts: 1))
+
+        XCTAssertTrue(subject.liked)
+        XCTAssertEqual(subject.likeCount, 8, "서버가 내 좋아요를 실어 오면 그 숫자를 쓴다")
     }
 
-    func testWhatWasPressedTravelsWithTheNoteSoARowMadeAgainStillShowsIt() async {
-        let shown = note(liked: false, likes: 2, reposted: false, reposts: 1)
-        let subject = engagement(shown, like: { _, _ in 3 }, repost: { _, _ in 2 })
-        _ = await subject.toggleLike()
-        _ = await subject.toggleRepost()
+    func testWhatIsPressedInTheDetailShowsOnTheListRowAndOnARowMadeAgain() async {
+        let marks = store()
+        let listed = note(liked: false, likes: 2, reposted: false, reposts: 1)
+        let row = engagement(listed, marks: marks)
+        let detail = engagement(
+            note(liked: false, likes: 2, reposted: false, reposts: 1), marks: marks,
+            like: { _, _ in 3 }, repost: { _, _ in 2 })
 
-        let kept = subject.applied(to: shown)
-        let again = engagement(kept)
-        subject.sync(kept.addingReply())
+        _ = await detail.toggleLike()
+        _ = await detail.toggleRepost()
+        row.sync(listed.addingReply())
+        let again = engagement(listed, marks: marks)
 
-        XCTAssertEqual(kept.likedByMe, true)
-        XCTAssertEqual(kept.repostedByMe, true)
-        for row in [again, subject] {
-            XCTAssertTrue(row.liked)
-            XCTAssertEqual(row.likeCount, 3)
-            XCTAssertTrue(row.reposted)
-            XCTAssertEqual(row.repostCount, 2)
+        for shown in [row, again] {
+            XCTAssertTrue(shown.liked)
+            XCTAssertEqual(shown.likeCount, 3)
+            XCTAssertTrue(shown.reposted)
+            XCTAssertEqual(shown.repostCount, 2)
         }
+
+        _ = await detail.toggleLike()
+
+        XCTAssertFalse(row.liked)
+        XCTAssertFalse(again.liked)
+    }
+
+    func testAnotherNoteIsNotTouched() async {
+        let marks = store()
+        let pressed = engagement(note(liked: false, likes: 2), marks: marks, like: { _, _ in 3 })
+        let other = Note(
+            id: 9505, body: "다른 노트", createdAt: nil, editedAt: nil, likeCount: 4, likedByMe: false,
+            author: Author(id: 1, username: "honggildong", bio: nil, avatarUrl: nil), media: [], quotedPost: nil,
+            inReplyToId: nil, replyCount: 0, repostCount: nil, repostedByMe: false, quotedNote: nil)
+
+        _ = await pressed.toggleLike()
+
+        XCTAssertFalse(engagement(other, marks: marks).liked)
+        XCTAssertEqual(engagement(other, marks: marks).likeCount, 4)
+    }
+}
+
+@MainActor
+final class NoteMarkStoreTests: XCTestCase {
+    private static var kept: [AnyObject] = []
+
+    func testItKeepsTheLatestPressesUpToItsLimitAndForgetsOnSignOut() {
+        let store = NoteMarkStore(limit: 2)
+        Self.kept.append(store)
+
+        store.update(1) { $0.bookmarked = true }
+        store.update(2) { $0.liked = true }
+        store.update(1) { $0.conversationMuted = true }
+        store.update(3) { $0.reposted = true }
+
+        XCTAssertEqual(store[1], NoteMarks(bookmarked: true, conversationMuted: true))
+        XCTAssertNil(store[2])
+        XCTAssertEqual(store[3]?.reposted, true)
+
+        store.reset()
+
+        XCTAssertNil(store[1])
+        XCTAssertNil(store[3])
     }
 }

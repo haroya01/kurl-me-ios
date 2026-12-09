@@ -749,8 +749,14 @@ final class RemoteTrendingTests: XCTestCase {
         try JSONDecoder.blog.decode(TrendingNotePage.self, from: Data(Self.trending.utf8)).items
     }
 
+    private lazy var marks: NoteMarkStore = {
+        let marks = NoteMarkStore()
+        Self.kept.append(marks)
+        return marks
+    }()
+
     private func actions(_ item: TrendingNote, signedIn: Bool = true) -> TrendingNoteActions {
-        let actions = TrendingNoteActions(item: item, signedIn: { signedIn })
+        let actions = TrendingNoteActions(item: item, marks: marks, signedIn: { signedIn })
         Self.kept.append(actions)
         return actions
     }
@@ -1062,8 +1068,8 @@ final class RemoteTrendingTests: XCTestCase {
     }
 
     private func store(limit: Int = 300) -> TrendingNoteActionsStore {
-        let store = TrendingNoteActionsStore(limit: limit) { item in
-            let made = TrendingNoteActions(item: item, signedIn: { true })
+        let store = TrendingNoteActionsStore(limit: limit) { [marks] item in
+            let made = TrendingNoteActions(item: item, marks: marks, signedIn: { true })
             Self.kept.append(made)
             return made
         }
@@ -1100,6 +1106,28 @@ final class RemoteTrendingTests: XCTestCase {
         XCTAssertEqual(ScriptedFederation.paths, [
             "/api/v1/federation/resolve", "/api/v1/notes/9600/like", "/api/v1/notes/9600/repost",
         ])
+    }
+
+    func testALikeOnTheOpenedCopyShowsOnTheTrendingRowAndTheOtherWayRound() async throws {
+        serve([
+            "/federation/resolve": .json(200, Self.localNote.replacingOccurrences(of: "LIKED", with: "false")),
+            "/notes/9600/like": .json(200, #"{"liked":false,"likeCount":0}"#),
+        ])
+        let row = actions(try items()[0])
+        guard case .done(let copy) = await row.localNote() else { return XCTFail("resolve") }
+        let detail = NoteEngagement(copy, marks: marks, signedIn: { true }, like: { _, _ in 1 })
+
+        _ = await detail.toggleLike()
+
+        XCTAssertTrue(row.liked)
+        XCTAssertEqual(row.likeCount(over: 120), 121)
+
+        _ = await row.toggleLike()
+
+        XCTAssertFalse(detail.liked)
+        XCTAssertFalse(row.liked)
+        XCTAssertEqual(row.likeCount(over: 120), 120)
+        XCTAssertEqual(ScriptedFederation.requests.last?.httpMethod, "DELETE")
     }
 
     func testTheStoreLetsGoOfUntouchedNotesFirstAndOfEverythingOnSignOut() async throws {

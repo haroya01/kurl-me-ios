@@ -93,7 +93,7 @@ final class RoomItemsModel {
     }
 
     func replaced(_ note: Note) {
-        if let at = items.firstIndex(where: { $0.note?.id == note.id }) { items[at].kind = .note(note) }
+        if let at = items.firstIndex(where: { $0.note?.id == note.id }) { items[at] = HomeFeedItem(kind: .note(note)) }
     }
 
     func removed(_ id: Int64) {

@@ -328,6 +328,7 @@ final class AuthStore {
         BookmarkStore.shared.reset()
         LikeStore.shared.reset()
         TrendingNoteActionsStore.shared.reset()
+        NoteMarkStore.shared.reset()
         PostReadStore.shared.reset()
         PostReadStore.notes.reset()
         PathResumeStore.shared.reset()

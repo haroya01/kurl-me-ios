@@ -279,7 +279,7 @@ struct RoomsView: View {
     }
 
     private func replace(_ note: Note) {
-        if let at = recent.firstIndex(where: { $0.note?.id == note.id }) { recent[at].kind = .note(note) }
+        if let at = recent.firstIndex(where: { $0.note?.id == note.id }) { recent[at] = HomeFeedItem(kind: .note(note)) }
     }
 
     private func section<Body: View>(_ title: LocalizedStringKey, @ViewBuilder body: () -> Body) -> some View {

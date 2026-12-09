@@ -12,17 +12,24 @@ final class TrendingNoteActions {
 
     let item: TrendingNote
     private let signedIn: @MainActor () -> Bool
+    private let marks: NoteMarkStore
     private(set) var local: Note?
-    private(set) var liked = false
     private(set) var working = false
     private(set) var followed: RemoteAccount?
-    private(set) var reposted = false
     private var likedAtResolve = false
     private var repostedAtResolve = false
+    private var pressedLike: Bool?
+    private var pressedRepost: Bool?
     private var liking = false
     private var reposting = false
-    private var serverLiked: Bool?
-    private var serverReposted: Bool?
+
+    var liked: Bool { pressedLike ?? keptLike }
+
+    var reposted: Bool { pressedRepost ?? keptRepost }
+
+    private var keptLike: Bool { local.flatMap { marks[$0.id]?.liked } ?? likedAtResolve }
+
+    private var keptRepost: Bool { local.flatMap { marks[$0.id]?.reposted } ?? repostedAtResolve }
 
     func likeCount(over shown: Int64) -> Int64 {
         max(shown + (liked ? 1 : 0) - (likedAtResolve ? 1 : 0), 0)
@@ -32,8 +39,13 @@ final class TrendingNoteActions {
         max((shown ?? 0) + (reposted ? 1 : 0) - (repostedAtResolve ? 1 : 0), 0)
     }
 
-    init(item: TrendingNote, signedIn: @escaping @MainActor () -> Bool = { AuthStore.shared.isSignedIn }) {
+    init(
+        item: TrendingNote,
+        marks: NoteMarkStore = .shared,
+        signedIn: @escaping @MainActor () -> Bool = { AuthStore.shared.isSignedIn }
+    ) {
         self.item = item
+        self.marks = marks
         self.signedIn = signedIn
     }
 
@@ -47,10 +59,6 @@ final class TrendingNoteActions {
             local = note
             likedAtResolve = note.likedByMe == true
             repostedAtResolve = note.repostedByMe == true
-            serverLiked = likedAtResolve
-            serverReposted = repostedAtResolve
-            if !liking { liked = likedAtResolve }
-            if !reposting { reposted = repostedAtResolve }
             return .done(note)
         case .signIn:
             return .signIn
@@ -69,19 +77,19 @@ final class TrendingNoteActions {
         liking = true
         defer { liking = false }
         let target = !liked
-        liked = target
+        pressedLike = target
+        defer { pressedLike = nil }
         let outcome = await localNote(quietly: true)
-        guard case .done(let note) = outcome else {
-            liked = !target
-            return outcome
-        }
-        if serverLiked == target { return outcome }
+        guard case .done(let note) = outcome else { return outcome }
+        if keptLike == target { return outcome }
         do {
-            liked = try await NoteAPI.setLike(id: note.id, on: target).liked
-            serverLiked = liked
+            let status = try await NoteAPI.setLike(id: note.id, on: target)
+            marks.update(note.id) {
+                $0.liked = status.liked
+                $0.likeCount = status.likeCount
+            }
             return outcome
         } catch {
-            liked = !target
             return .failed(String(localized: "좋아요를 반영하지 못했어요"))
         }
     }
@@ -92,19 +100,19 @@ final class TrendingNoteActions {
         reposting = true
         defer { reposting = false }
         let target = !reposted
-        reposted = target
+        pressedRepost = target
+        defer { pressedRepost = nil }
         let outcome = await localNote(quietly: true)
-        guard case .done(let note) = outcome else {
-            reposted = !target
-            return outcome
-        }
-        if serverReposted == target { return outcome }
+        guard case .done(let note) = outcome else { return outcome }
+        if keptRepost == target { return outcome }
         do {
-            reposted = try await NoteAPI.setRepost(id: note.id, on: target).reposted
-            serverReposted = reposted
+            let status = try await NoteAPI.setRepost(id: note.id, on: target)
+            marks.update(note.id) {
+                $0.reposted = status.reposted
+                $0.repostCount = status.repostCount
+            }
             return outcome
         } catch {
-            reposted = !target
             return .failed(String(localized: "리포스트하지 못했어요"))
         }
     }
