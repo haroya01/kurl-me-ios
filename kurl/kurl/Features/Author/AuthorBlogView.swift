@@ -133,7 +133,7 @@ struct AuthorBlogView: View {
             .padding(.horizontal, Metrics.gutter)
             .background(alignment: .top) {
                 if let bannerURL, let bannerHeight {
-                    ProfileBanner(url: bannerURL, width: bannerSpace.width)
+                    ProfileBanner(url: bannerURL, width: bannerSpace.width, topInset: bannerSpace.topInset)
                         .frame(height: bannerHeight)
                         .offset(y: -bannerSpace.topInset)
                 }

@@ -2661,8 +2661,7 @@ enum MockBackend {
             }
             posts.insert(contentsOf: audienceListItems(username: username), at: min(1, posts.count))
             let fixture = profileFixtures[username]
-            let myBanner = username == myUsername
-                && ProcessInfo.processInfo.arguments.contains("--mock-my-banner")
+            let banner = Config.launchValue(after: "--mock-banner") ?? fixture?.banner
             return json([
                 "author": [
                     // honggildong = 목 로그인 유저(내 프로필), 그 외는 남(신고 노출 검증용).
@@ -2671,7 +2670,7 @@ enum MockBackend {
                     "bio": fixture.map { $0.bio as Any? ?? NSNull() } ?? "경계를 긋는 사람. 헥사고날·도메인 모델링.",
                     "avatarUrl": fixture?.avatar as Any? ?? (username == "yuki_dev"
                         ? "https://picsum.photos/seed/kurl-yuki/600/600" as Any : NSNull()),
-                    "bannerUrl": fixture?.banner as Any? ?? (myBanner ? profileFixtures["dahye"]?.banner as Any : NSNull()),
+                    "bannerUrl": banner as Any? ?? NSNull(),
                 ],
                 "posts": posts,
             ])
