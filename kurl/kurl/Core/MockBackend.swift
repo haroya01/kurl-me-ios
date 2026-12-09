@@ -864,6 +864,20 @@ enum MockBackend {
     ]
     private static var myBio = "경계를 긋는 사람. 헥사고날·도메인 모델링."
     private static var displayNames: [String: String] = ["reader_kim": "김독자"]
+    private static let profileFixtures: [String: (displayName: String?, bio: String?, avatar: String?, banner: String?)] = [
+        "dahye": (
+            "다혜", "경계를 긋는 사람.\n헥사고날·도메인 모델링.",
+            "https://picsum.photos/seed/kurl-dahye/600/600", "https://picsum.photos/id/1036/1200/400"),
+        "seoyun": (
+            "서윤", "밤에 쓰고 아침에 고칩니다.",
+            "https://picsum.photos/seed/kurl-seoyun/600/600", "https://picsum.photos/id/122/1200/400"),
+        "newcomer": (nil, nil, nil, nil),
+        "jiho": (
+            "지호",
+            "서울에서 백엔드를 합니다. 결제와 정산을 오래 만졌고 요즘은 모듈 경계를 다시 긋는 중입니다. "
+                + "주말에는 한강을 뛰고, 읽은 책과 틀렸던 설계를 여기에 적습니다. 답글은 느리지만 다 읽어요.",
+            nil, nil),
+    ]
     private static var myHideFollowerCount = false
     /// 내 계정은 팔로우를 직접 승인한다 — 이 서버 회원 하나와 다른 서버 계정 하나가 기다린다.
     private static var myLocked = true
@@ -2686,14 +2700,17 @@ enum MockBackend {
                 ]
             }
             posts.insert(contentsOf: audienceListItems(username: username), at: min(1, posts.count))
+            let fixture = profileFixtures[username]
+            let banner = Config.launchValue(after: "--mock-banner") ?? fixture?.banner
             return json([
                 "author": [
                     // honggildong = 목 로그인 유저(내 프로필), 그 외는 남(신고 노출 검증용).
                     "id": username == "honggildong" ? 1 : 2, "username": username,
-                    "displayName": displayNames[username] as Any? ?? NSNull(),
-                    "bio": "경계를 긋는 사람. 헥사고날·도메인 모델링.",
-                    "avatarUrl": username == "yuki_dev"
-                        ? "https://picsum.photos/seed/kurl-yuki/600/600" as Any : NSNull(),
+                    "displayName": (fixture?.displayName ?? displayNames[username]) as Any? ?? NSNull(),
+                    "bio": fixture.map { $0.bio as Any? ?? NSNull() } ?? "경계를 긋는 사람. 헥사고날·도메인 모델링.",
+                    "avatarUrl": fixture?.avatar as Any? ?? (username == "yuki_dev"
+                        ? "https://picsum.photos/seed/kurl-yuki/600/600" as Any : NSNull()),
+                    "bannerUrl": banner as Any? ?? NSNull(),
                 ],
                 "posts": posts,
             ])

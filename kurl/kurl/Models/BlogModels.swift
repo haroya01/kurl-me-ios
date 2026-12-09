@@ -12,6 +12,7 @@ struct Author: Decodable, Hashable, Identifiable {
     var remoteId: Int64? = nil
     var url: String? = nil
     var emojis: [CustomEmoji]? = nil
+    var bannerUrl: String? = nil
 
     var isRemote: Bool { remoteId != nil }
 
