@@ -7,7 +7,6 @@ struct PostFeedRow: View {
     @State private var likes = LikeStore.shared
     @State private var bookmarks = BookmarkStore.shared
     @State private var likeTaps = 0
-    @State private var likedAtStart: Bool?
     @State private var showLogin = false
     @State private var bookmarkTaps = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -20,8 +19,7 @@ struct PostFeedRow: View {
     private var route: Route { .post(username: post.author.username, slug: post.slug) }
     private var liked: Bool { likes.contains(username: post.author.username, slug: post.slug) }
     private var likeCount: Int64 {
-        let start = likedAtStart ?? liked
-        return max(post.likeCount + (liked && !start ? 1 : 0) - (!liked && start ? 1 : 0), 0)
+        likes.shownCount(username: post.author.username, slug: post.slug, server: post.likeCount)
     }
     private var bookmarked: Bool { bookmarks.contains(post.id) }
 
@@ -78,9 +76,8 @@ struct PostFeedRow: View {
             .padding(.vertical, 14)
         }
         .onAppear {
-            guard likedAtStart == nil else { return }
-            if post.likedByMe == true, !liked { likes.set(username: post.author.username, slug: post.slug, on: true) }
-            likedAtStart = liked
+            likes.see(
+                username: post.author.username, slug: post.slug, count: post.likeCount, likedByMe: post.likedByMe)
         }
         .loginPrompt(isPresented: $showLogin, message: "좋아요를 누르려면 로그인하세요")
         .accessibilityElement(children: .contain)

@@ -41,6 +41,35 @@ final class LikeStoreTests: XCTestCase {
         XCTAssertEqual(LikeStore.shared.displayCount(username: "b", slug: "s", server: 5), 5)
     }
 
+    func testALikeStaysInTheCountForARowMadeAgainUntilTheServerCountChanges() {
+        let likes = LikeStore.shared
+        likes.see(username: "a", slug: "s", count: 5, likedByMe: nil)
+        likes.set(username: "a", slug: "s", on: true)
+        XCTAssertEqual(likes.shownCount(username: "a", slug: "s", server: 5), 6)
+
+        likes.see(username: "a", slug: "s", count: 5, likedByMe: nil)
+        XCTAssertEqual(likes.shownCount(username: "a", slug: "s", server: 5), 6)
+
+        likes.see(username: "a", slug: "s", count: 6, likedByMe: nil)
+        XCTAssertEqual(likes.shownCount(username: "a", slug: "s", server: 6), 6)
+
+        likes.set(username: "a", slug: "s", on: false)
+        XCTAssertEqual(likes.shownCount(username: "a", slug: "s", server: 6), 5)
+    }
+
+    func testALikeTheListCarriesIsTakenOnceAndAnUnlikeIsNotUndoneByARowMadeAgain() {
+        let likes = LikeStore.shared
+        likes.see(username: "a", slug: "s", count: 3, likedByMe: true)
+        XCTAssertTrue(likes.contains(username: "a", slug: "s"))
+        XCTAssertEqual(likes.shownCount(username: "a", slug: "s", server: 3), 3)
+
+        likes.set(username: "a", slug: "s", on: false)
+        likes.see(username: "a", slug: "s", count: 3, likedByMe: true)
+
+        XCTAssertFalse(likes.contains(username: "a", slug: "s"))
+        XCTAssertEqual(likes.shownCount(username: "a", slug: "s", server: 3), 2)
+    }
+
     func testResetClearsBumps() {
         LikeStore.shared.bumpCount(username: "a", slug: "s", baseline: 5)
         LikeStore.shared.reset()
