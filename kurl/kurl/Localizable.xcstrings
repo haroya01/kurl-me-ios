@@ -43395,34 +43395,6 @@
         }
       }
     },
-    "%@님을 방에 초대": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Invite %@ to a room"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ को रूम में आमंत्रित करें"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@さんをルームに招待"
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mời %@ vào phòng"
-          }
-        }
-      }
-    },
     "%@에 올리기": {
       "localizations": {
         "en": {

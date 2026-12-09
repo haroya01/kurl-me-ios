@@ -1032,9 +1032,9 @@ struct NoteRowView: View {
                     if RoomInviteEntry.shows(
                         for: note.author, me: AuthStore.shared.me?.id,
                         blocked: BlockStore.shared.isBlocked(id: note.author.id)) {
-                        Section {
+                        Section(note.author.shownName) {
                             Button { invitingToRoom = true } label: {
-                                Label("\(note.author.shownName)님을 방에 초대", systemImage: "person.badge.plus")
+                                Label("방에 초대", systemImage: "person.badge.plus")
                             }
                             .accessibilityIdentifier("note.roomInvite.\(note.id)")
                         }

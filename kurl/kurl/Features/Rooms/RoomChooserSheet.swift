@@ -131,22 +131,25 @@ struct RoomChooserSheet: View {
             ProgressView()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .failed(let message):
-            ErrorState(message: message) { Task { await model.load() } }
-                .padding(.horizontal, Metrics.gutter)
-                .padding(.top, 20)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            List {
+                ErrorState(message: message) { Task { await model.load() } }
+            }
         case .loaded:
-            if model.rooms.isEmpty {
-                FeedPlaceholder(
-                    title: "아직 방이 없어요", actionTitle: "새 방 만들기",
-                    actionIdentifier: "roomChooser.create", action: { creating = true }
-                )
-                .padding(.horizontal, Metrics.gutter)
-                .padding(.top, 20)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            } else {
-                List(model.rooms) { room in
-                    row(room)
+            List {
+                if model.rooms.isEmpty {
+                    Section("아직 방이 없어요") {
+                        Button {
+                            creating = true
+                        } label: {
+                            Text("새 방 만들기")
+                                .foregroundStyle(Palette.ink)
+                        }
+                        .accessibilityIdentifier("roomChooser.create")
+                    }
+                } else {
+                    ForEach(model.rooms) { room in
+                        row(room)
+                    }
                 }
             }
         }

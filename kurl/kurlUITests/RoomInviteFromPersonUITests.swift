@@ -7,9 +7,12 @@ final class RoomInviteFromPersonUITests: XCTestCase {
 
     func testInvitingFromAProfileMenuPicksARoomAndSaysSo() throws {
         let app = XCUIApplication()
-        app.launchArguments = ["--mocks", "--author", "yuki_dev"]
+        app.launchArguments = ["--mocks"]
         app.launch()
 
+        let profile = app.buttons["yuki_dev님 프로필"].firstMatch
+        XCTAssertTrue(profile.waitForExistence(timeout: 15), "홈에 yuki_dev 의 노트가 없음")
+        profile.tap()
         let more = app.buttons["더 보기"].firstMatch
         XCTAssertTrue(more.waitForExistence(timeout: 15), "프로필에 더 보기 메뉴가 없음")
         more.tap()
