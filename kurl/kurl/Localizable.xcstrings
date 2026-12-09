@@ -2054,6 +2054,34 @@
         }
       }
     },
+    "%@에 초대했어요": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invited to %@"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ में आमंत्रित किया"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@に招待しました"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đã mời vào %@"
+          }
+        }
+      }
+    },
     "%@에도 전달": {
       "localizations": {
         "en": {
@@ -31389,6 +31417,34 @@
         }
       }
     },
+    "이미 초대했어요": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Already invited"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "पहले ही आमंत्रित किया जा चुका है"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "すでに招待済みです"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đã mời rồi"
+          }
+        }
+      }
+    },
     "이미지": {
       "localizations": {
         "en": {
@@ -43339,6 +43395,34 @@
         }
       }
     },
+    "%@님을 방에 초대": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invite %@ to a room"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ को रूम में आमंत्रित करें"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@さんをルームに招待"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mời %@ vào phòng"
+          }
+        }
+      }
+    },
     "%@에 올리기": {
       "localizations": {
         "en": {
@@ -44457,6 +44541,34 @@
         }
       }
     },
+    "방에 초대": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invite to a room"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "रूम में आमंत्रित करें"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ルームに招待"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mời vào phòng"
+          }
+        }
+      }
+    },
     "방에서 나가지 못했어요": {
       "localizations": {
         "en": {
@@ -44849,6 +44961,34 @@
         }
       }
     },
+    "아직 방이 없어요": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No rooms yet"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "अभी कोई रूम नहीं है"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "まだルームがありません"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chưa có phòng nào"
+          }
+        }
+      }
+    },
     "아직 이 방에 글이 없어요.": {
       "localizations": {
         "en": {
@@ -45013,6 +45153,34 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tìm theo tên hoặc ID"
+          }
+        }
+      }
+    },
+    "이미 멤버예요": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Already a member"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "पहले से सदस्य हैं"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "すでにメンバーです"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đã là thành viên"
           }
         }
       }

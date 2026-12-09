@@ -27,6 +27,7 @@ struct AuthorBlogView: View {
     @State private var muteStatus: InteractionsAPI.MuteStatus?
     @State private var muting = false
     @State private var addingToList = false
+    @State private var invitingToRoom = false
     @State private var showNavTitle = false
     @State private var showReport = false
     @State private var showBlockConfirm = false
@@ -167,6 +168,15 @@ struct AuthorBlogView: View {
             if let author, !isOwnAuthor {
                 ToolbarItem(placement: .primaryAction) {
                     Menu {
+                        if RoomInviteEntry.shows(
+                            for: author, me: AuthStore.shared.me?.id,
+                            blocked: BlockStore.shared.isBlocked(id: author.id)) {
+                            Button {
+                                invitingToRoom = true
+                            } label: {
+                                Label("방에 초대", systemImage: "person.badge.plus")
+                            }
+                        }
                         if AuthStore.shared.isSignedIn {
                             Button {
                                 addingToList = true
@@ -225,6 +235,9 @@ struct AuthorBlogView: View {
         .loginPrompt(isPresented: $showCollectionLogin, message: "컬렉션을 열려면 로그인하세요")
         .sheet(isPresented: $addingToList) {
             NoteListMembershipSheet(username: username)
+        }
+        .sheet(isPresented: $invitingToRoom) {
+            if let author { RoomChooserSheet(person: RoomPerson(author)) }
         }
         .sheet(isPresented: $muting) {
             MuteSheet(username: username) { status in

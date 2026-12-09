@@ -430,6 +430,140 @@ final class RoomInviteRequestTests: XCTestCase {
     }
 }
 
+@MainActor
+final class RoomChooserTests: XCTestCase {
+    private static var kept: [AnyObject] = []
+
+    private enum Failure: Error {
+        case offline
+    }
+
+    private final class Calls {
+        var asked: [String] = []
+    }
+
+    private let yuki = RoomPerson(id: 2, username: "yuki_dev", displayName: nil, avatarUrl: nil)
+    private let room = RoomListItem(
+        id: 2, name: "대학 동기", memberCount: 3, role: "MEMBER", hiddenFromFeed: false, unreadCount: 0,
+        lastActivityAt: nil, lastNote: nil, faces: nil, pinned: nil)
+
+    private func waiting(_ person: RoomPerson) -> RoomInvitee {
+        RoomInvitee(person: person, inviterId: 1, invitedAt: nil)
+    }
+
+    private func detail(members: [Int64]) throws -> RoomDetail {
+        let rows = members.map { #"{"id":\#($0),"username":"u\#($0)","displayName":null,"avatarUrl":null,"role":"MEMBER"}"# }
+        let json = #"""
+        {"id":2,"name":"대학 동기","role":"MEMBER","approvalRequired":false,"hiddenFromFeed":false,
+         "memberCount":\#(members.count),"members":[\#(rows.joined(separator: ","))]}
+        """#
+        return try JSONDecoder.blog.decode(RoomDetail.self, from: Data(json.utf8))
+    }
+
+    private func model(
+        _ calls: Calls, waiting: [RoomInvitee] = [], sent: [RoomInvitee] = [], members: [Int64] = [],
+        fails: Bool = false
+    ) -> RoomChooserModel {
+        let model = RoomChooserModel(
+            person: yuki,
+            mine: { [room] in [room] },
+            waiting: { _ in
+                calls.asked.append("waiting")
+                if fails { throw Failure.offline }
+                return waiting
+            },
+            send: { _, ids in
+                calls.asked.append("send \(ids)")
+                return sent
+            },
+            detail: { [self] _ in
+                calls.asked.append("detail")
+                return try detail(members: members)
+            })
+        Self.kept.append(model)
+        return model
+    }
+
+    func testTheEntryShowsForAnotherKurlAccountOnlyWhenSignedInAndNotBlocked() {
+        let other = Author(id: 2, username: "yuki_dev", bio: nil, avatarUrl: nil)
+        let remote = Author(
+            id: -9800, username: "mina@mastodon.social", bio: nil, avatarUrl: nil, displayName: "Mina",
+            remoteId: 9800)
+
+        XCTAssertTrue(RoomInviteEntry.shows(for: other, me: 1, blocked: false))
+        XCTAssertFalse(RoomInviteEntry.shows(for: other, me: nil, blocked: false))
+        XCTAssertFalse(RoomInviteEntry.shows(for: other, me: 2, blocked: false))
+        XCTAssertFalse(RoomInviteEntry.shows(for: other, me: 1, blocked: true))
+        XCTAssertFalse(RoomInviteEntry.shows(for: remote, me: 1, blocked: false))
+    }
+
+    func testSomeoneAlreadyWaitingIsNotInvitedAgain() async throws {
+        let calls = Calls()
+        let subject = model(calls, waiting: [waiting(yuki)])
+
+        let answer = try await subject.invite(to: room)
+
+        XCTAssertEqual(answer, .alreadyInvited)
+        XCTAssertEqual(calls.asked, ["waiting"])
+        XCTAssertEqual(subject.answers[room.id], .alreadyInvited)
+        XCTAssertNil(subject.sending)
+    }
+
+    func testAnInviteThatLandsInTheWaitingListIsSent() async throws {
+        let calls = Calls()
+        let subject = model(calls, sent: [waiting(yuki)])
+
+        let answer = try await subject.invite(to: room)
+
+        XCTAssertEqual(answer, .invited)
+        XCTAssertEqual(calls.asked, ["waiting", "send [2]"])
+    }
+
+    func testAnInviteTheServerSkippedIsAMemberOrSomeoneWhoCannotBeInvited() async throws {
+        let inside = Calls()
+        let member = try await model(inside, members: [1, 2]).invite(to: room)
+        let outside = Calls()
+        let skipped = try await model(outside, members: [1, 3]).invite(to: room)
+
+        XCTAssertEqual(member, .alreadyMember)
+        XCTAssertEqual(skipped, .unreachable)
+        XCTAssertEqual(inside.asked, ["waiting", "send [2]", "detail"])
+        XCTAssertEqual(outside.asked, ["waiting", "send [2]", "detail"])
+    }
+
+    func testAFailureLeavesTheRoomUnmarked() async {
+        let calls = Calls()
+        let subject = model(calls, fails: true)
+
+        do {
+            _ = try await subject.invite(to: room)
+            XCTFail("실패가 성공으로 읽힘")
+        } catch {
+            XCTAssertNil(subject.answers[room.id])
+            XCTAssertNil(subject.sending)
+        }
+    }
+
+    func testEachAnswerHasItsOwnLineAndWord() {
+        XCTAssertEqual(
+            RoomInviteAnswer.invited.message(room: "대학 동기"), String(localized: "\("대학 동기")에 초대했어요"))
+        XCTAssertEqual(RoomInviteAnswer.alreadyInvited.message(room: "x"), String(localized: "이미 초대했어요"))
+        XCTAssertEqual(RoomInviteAnswer.alreadyMember.message(room: "x"), String(localized: "이미 멤버예요"))
+        XCTAssertEqual(
+            RoomInviteAnswer.unreachable.message(room: "x"), String(localized: "초대할 수 없는 사람이에요"))
+        XCTAssertNil(RoomInviteAnswer.unreachable.word)
+        XCTAssertNotNil(RoomInviteAnswer.alreadyMember.word)
+    }
+
+    func testLoadingListsMyRooms() async {
+        let subject = model(Calls())
+
+        await subject.load()
+
+        XCTAssertEqual(subject.rooms.map(\.name), ["대학 동기"])
+    }
+}
+
 private final class InviteServer: URLProtocol, @unchecked Sendable {
     struct Sent {
         let route: String

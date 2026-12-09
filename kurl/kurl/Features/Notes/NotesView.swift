@@ -295,6 +295,7 @@ struct NoteRowView: View {
     @State private var marks = NoteMarkStore.shared
     @State private var bookmarkTaps = 0
     @State private var reporting = false
+    @State private var invitingToRoom = false
     @State private var quoting = false
     @State private var writingPost = false
     @State private var editing = false
@@ -1028,6 +1029,16 @@ struct NoteRowView: View {
                 }
                 .accessibilityIdentifier("note.conversationMute.\(note.id)")
                 if !isMine {
+                    if RoomInviteEntry.shows(
+                        for: note.author, me: AuthStore.shared.me?.id,
+                        blocked: BlockStore.shared.isBlocked(id: note.author.id)) {
+                        Section {
+                            Button { invitingToRoom = true } label: {
+                                Label("\(note.author.shownName)님을 방에 초대", systemImage: "person.badge.plus")
+                            }
+                            .accessibilityIdentifier("note.roomInvite.\(note.id)")
+                        }
+                    }
                     Button(role: .destructive) { reporting = true } label: {
                         Label("신고", systemImage: "flag")
                     }
@@ -1069,6 +1080,9 @@ struct NoteRowView: View {
         .reportDialog(
             isPresented: $reporting, subjectType: "NOTE", subjectId: note.id,
             forwardDomain: note.author.isRemote ? note.author.username.split(separator: "@").last.map(String.init) : nil)
+        .sheet(isPresented: $invitingToRoom) {
+            RoomChooserSheet(person: RoomPerson(note.author))
+        }
     }
 
     private func actions(spread: Bool) -> some View {
