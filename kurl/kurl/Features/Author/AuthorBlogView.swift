@@ -22,6 +22,7 @@ struct AuthorBlogView: View {
     /// 작가 로드 때 한 번 받아 두는 follow status — 헤더의 팔로우 버튼·카운트 링크가 공유한다(중복 GET 제거).
     @State private var followStatus: InteractionsAPI.FollowStatus?
     @ScaledMetric(relativeTo: .title3) private var lockSize: CGFloat = 13
+    @State private var bannerSpace = ProfileBanner.Space()
     @State private var following = false
     @State private var repostsHidden: Bool?
     @State private var muteStatus: InteractionsAPI.MuteStatus?
@@ -58,6 +59,11 @@ struct AuthorBlogView: View {
         return author.id == myId
     }
     private var ownerToolsShown: Bool { showsOwnerTools && isOwnAuthor }
+    private var bannerURL: URL? { author?.bannerUrl.flatMap(URL.init(string:)) }
+    private var bannerHeight: CGFloat? {
+        bannerURL == nil
+            ? nil : ProfileBanner.height(width: bannerSpace.width, topInset: bannerSpace.topInset)
+    }
     private var followerAdjust: Int64 {
         (following ? 1 : 0) - (followStatus?.following == true ? 1 : 0)
     }
@@ -125,6 +131,13 @@ struct AuthorBlogView: View {
             .frame(maxWidth: Metrics.readingColumn)
             .frame(maxWidth: .infinity)
             .padding(.horizontal, Metrics.gutter)
+            .background(alignment: .top) {
+                if let bannerURL, let bannerHeight {
+                    ProfileBanner(url: bannerURL, width: bannerSpace.width, topInset: bannerSpace.topInset)
+                        .frame(height: bannerHeight)
+                        .offset(y: -bannerSpace.topInset)
+                }
+            }
         }
         .scrollPosition($position)
         .onAppear { onScreen = true }
@@ -153,10 +166,18 @@ struct AuthorBlogView: View {
         .tracksTabBarVisibility()
         .noteTextLinks()
         // 헤더를 지나면 작가 이름이 내비바로 스민다 — 상단 중복 제거(태그·글 상세와 같은 결).
-        .onScrollGeometryChange(for: Bool.self) { geometry in
-            geometry.contentOffset.y + geometry.contentInsets.top > 64
-        } action: { _, passed in
-            withAnimation(reduceMotion ? nil : Motion.micro) { showNavTitle = passed }
+        .onScrollGeometryChange(for: ProfileBanner.Space.self) { geometry in
+            let width = geometry.containerSize.width
+            let topInset = geometry.contentInsets.top
+            let banner = bannerURL == nil ? nil : ProfileBanner.height(width: width, topInset: topInset)
+            return ProfileBanner.Space(
+                width: width, topInset: topInset,
+                pastHeader: geometry.contentOffset.y + topInset > ProfileBanner.titleThreshold(bannerHeight: banner))
+        } action: { _, space in
+            if space.pastHeader != showNavTitle {
+                withAnimation(reduceMotion ? nil : Motion.micro) { showNavTitle = space.pastHeader }
+            }
+            bannerSpace = space
         }
         .toolbar {
             ToolbarItem(placement: .principal) {
@@ -278,101 +299,63 @@ struct AuthorBlogView: View {
 
     @ViewBuilder
     private func content(_ view: PublicPostListView) -> some View {
-        // 정체 헤더 = 작가 랜딩 마스트헤드(태그·시리즈와 같은 family — eyebrow + 히어로).
+        let bannerBelowBar = bannerHeight.map { $0 - bannerSpace.topInset }
+        let showsFollow = !isOwnAuthor && gate(view) == .open
         VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .center, spacing: 14) {
-                if let avatar = view.author.avatarUrl.flatMap(URL.init(string:)) {
-                    Button { viewingAvatar = AvatarTarget(url: avatar) } label: {
-                        AvatarView(author: view.author, size: 76)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("프로필 사진 크게 보기")
-                    .accessibilityIdentifier("author.avatar")
-                } else {
-                    AvatarView(author: view.author, size: 76)
-                }
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack(alignment: .firstTextBaseline, spacing: 5) {
-                        Text(view.author.shownName)
-                            .typeScale(.name)
-                            .foregroundStyle(Palette.ink)
-                            .accessibilityAddTraits(.isHeader)
-                        if followStatus?.locked == true {
-                            Image(systemName: "lock.fill")
-                                .font(.system(size: lockSize, weight: .semibold))
-                                .foregroundStyle(Palette.secondary)
-                                .accessibilityLabel("팔로우를 직접 승인하는 계정")
-                                .accessibilityIdentifier("author.locked")
-                        }
-                    }
-                    if view.author.hasDisplayName {
-                        Text(verbatim: "@\(view.author.username)")
-                            .typeScale(.meta)
-                            .foregroundStyle(Palette.secondary)
-                    }
-                    HStack(spacing: 6) {
-                        Text("글 \(view.posts.count)")
-                        if !series.isEmpty {
-                            Text("·").foregroundStyle(Palette.faint)
-                            Text("시리즈 \(series.count)")
-                        }
-                    }
-                    .typeScale(.meta)
-                    .foregroundStyle(Palette.secondary)
-                }
+            HStack(alignment: bannerBelowBar == nil ? .center : .top, spacing: 14) {
+                identity(view.author)
                 Spacer(minLength: 0)
+                avatar(view.author, onBanner: bannerBelowBar != nil)
+                    .padding(.top, bannerBelowBar == nil ? 0 : -ProfileBanner.avatarRise)
             }
             if let bio = view.author.bio, !bio.isEmpty {
                 Text(bio)
-                    .typeScale(.lede)
-                    .foregroundStyle(Palette.secondary)
+                    .typeScale(.body)
+                    .foregroundStyle(Palette.ink)
+                    .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 12)
             }
-            (dynamicTypeSize.isAccessibilitySize
-                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
-                : AnyLayout(HeaderActionsLayout(spacing: 10))) {
-                if isOwnAuthor {
-                    FollowCountsLink(username: view.author.username, initialStatus: followStatus)
-                } else {
-                    if gate(view) == .open {
+            FollowCountsLink(
+                username: view.author.username, initialStatus: followStatus,
+                removedWhenHidden: !isOwnAuthor, followerAdjust: followerAdjust,
+                postCount: view.posts.count)
+                .padding(.top, 12)
+            if showsFollow || !ownerToolsShown {
+                (dynamicTypeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(spacing: 10))
+                    : AnyLayout(HStackLayout(spacing: 10))) {
+                    if showsFollow {
                         FollowButton(
                             username: view.author.username, showCount: false, initialStatus: followStatus,
-                            showsBell: true
+                            showsBell: true, fillsWidth: true
                         ) { now in
                             guard now != following else { return }
                             following = now
                             Task { await loadRepostVisibility() }
                         }
                     }
-                    FollowCountsLink(
-                        username: view.author.username, initialStatus: followStatus, removedWhenHidden: true,
-                        followerAdjust: followerAdjust)
-                }
-                if !ownerToolsShown {
-                    NavigationLink(value: Route.businessCard(username: username)) {
-                        HStack(spacing: 5) {
+                    if !ownerToolsShown {
+                        NavigationLink(value: Route.businessCard(username: username)) {
                             Text("명함")
                                 .font(.system(size: cardLabelSize, weight: .semibold))
                                 .lineLimit(1)
-                                .fixedSize()
+                                .foregroundStyle(Palette.ink)
+                                .frame(maxWidth: .infinity, minHeight: 44)
+                                .contentShape(Capsule())
                         }
-                        .foregroundStyle(.primary)
-                        .padding(.horizontal, 14)
-                        .frame(minHeight: 44)
-                        .contentShape(Capsule())
+                        .buttonStyle(PaperCapsuleStyle(prominent: false))
+                        .accessibilityIdentifier("author.card")
                     }
-                    .buttonStyle(.plain)
-                    .glassCapsule(prominent: false)
-                    .accessibilityIdentifier("author.card")
                 }
+                .padding(.top, 14)
             }
-            .padding(.top, 14)
             if ownerToolsShown {
                 ownerTools
                     .padding(.top, 12)
             }
         }
-        .padding(.vertical, 18)
+        .padding(.top, bannerBelowBar.map { $0 + ProfileBanner.gap } ?? 18)
+        .padding(.bottom, 18)
 
         Section {
             switch gate(view) {
@@ -407,6 +390,48 @@ struct AuthorBlogView: View {
                 tabs: tabs, selection: Binding(get: { shownTab }, set: { tab = $0 }), label: \.label,
                 identifier: { "author.tab.\($0.key)" },
                 background: Palette.readingBg)
+        }
+    }
+
+    private func identity(_ author: Author) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text(author.shownName)
+                    .typeScale(.display)
+                    .foregroundStyle(Palette.ink)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.8)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
+                if followStatus?.locked == true {
+                    Image(systemName: "lock.fill")
+                        .font(.system(size: lockSize, weight: .semibold))
+                        .foregroundStyle(Palette.secondary)
+                        .accessibilityLabel("팔로우를 직접 승인하는 계정")
+                        .accessibilityIdentifier("author.locked")
+                }
+            }
+            if author.hasDisplayName {
+                Text(verbatim: "@\(author.username)")
+                    .typeScale(.lede)
+                    .foregroundStyle(Palette.secondary)
+                    .lineLimit(1)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func avatar(_ author: Author, onBanner: Bool) -> some View {
+        let face = AvatarView(author: author, size: ProfileBanner.avatarSize)
+            .padding(onBanner ? ProfileBanner.avatarRing : 0)
+            .background(onBanner ? Palette.readingBg : .clear, in: Circle())
+        if let photo = author.avatarUrl.flatMap(URL.init(string:)) {
+            Button { viewingAvatar = AvatarTarget(url: photo) } label: { face }
+                .buttonStyle(.plain)
+                .accessibilityLabel("프로필 사진 크게 보기")
+                .accessibilityIdentifier("author.avatar")
+        } else {
+            face
         }
     }
 
@@ -788,72 +813,6 @@ enum AuthorTab: Hashable {
         case .series: "series"
         case .collections: "collections"
         }
-    }
-}
-
-/// [앞][가운데…][뒤] 한 줄, 폭이 모자라면 가운데를(없으면 뒤를) 둘째 줄로 내린다. ViewThatFits 는 후보마다
-/// 서브뷰를 따로 만들어 팔로우 버튼 상태가 갈라지므로, 한 벌을 자리만 옮겨 놓는다.
-struct HeaderActionsLayout: Layout {
-    var spacing: CGFloat = 10
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        Self.arrange(sizes: subviews.map { $0.sizeThatFits(.unspecified) }, width: proposal.width, spacing: spacing).size
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let frames = Self.arrange(
-            sizes: subviews.map { $0.sizeThatFits(.unspecified) }, width: bounds.width, spacing: spacing
-        ).frames
-        for (subview, frame) in zip(subviews, frames) {
-            subview.place(
-                at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY),
-                proposal: ProposedViewSize(frame.size))
-        }
-    }
-
-    static func arrange(sizes: [CGSize], width: CGFloat?, spacing: CGFloat) -> (frames: [CGRect], size: CGSize) {
-        guard sizes.count > 1, let lead = sizes.first, let trail = sizes.last else {
-            return (sizes.map { CGRect(origin: .zero, size: $0) }, sizes.first ?? .zero)
-        }
-        let middle = Array(sizes.dropFirst().dropLast())
-        let shown = middle.filter { $0.width > 0 }
-        let oneRow = lead.width + shown.reduce(0) { $0 + spacing + $1.width } + spacing + trail.width
-        let available = width.flatMap { $0.isFinite ? $0 : nil } ?? oneRow
-
-        if oneRow <= available {
-            let height = sizes.map(\.height).max() ?? 0
-            var frames: [CGRect] = []
-            var x: CGFloat = 0
-            for size in sizes.dropLast() {
-                frames.append(CGRect(x: x, y: (height - size.height) / 2, width: size.width, height: size.height))
-                if size.width > 0 { x += size.width + spacing }
-            }
-            frames.append(CGRect(
-                x: available - trail.width, y: (height - trail.height) / 2, width: trail.width, height: trail.height))
-            return (frames, CGSize(width: available, height: height))
-        }
-
-        if shown.isEmpty {
-            var frames = [CGRect(x: 0, y: 0, width: min(lead.width, available), height: lead.height)]
-            frames += middle.map { _ in CGRect.zero }
-            let trailY = lead.height + spacing
-            frames.append(CGRect(x: available - trail.width, y: trailY, width: trail.width, height: trail.height))
-            return (frames, CGSize(width: available, height: trailY + trail.height))
-        }
-
-        let top = max(lead.height, trail.height)
-        let bottom = shown.map(\.height).max() ?? 0
-        let bottomY = top + spacing
-        var frames = [CGRect(x: 0, y: (top - lead.height) / 2, width: lead.width, height: lead.height)]
-        var x: CGFloat = 0
-        for size in middle {
-            let width = min(size.width, max(0, available - x))
-            frames.append(CGRect(x: x, y: bottomY + (bottom - size.height) / 2, width: width, height: size.height))
-            if size.width > 0 { x += width + spacing }
-        }
-        frames.append(CGRect(
-            x: available - trail.width, y: (top - trail.height) / 2, width: trail.width, height: trail.height))
-        return (frames, CGSize(width: available, height: bottomY + bottom))
     }
 }
 
