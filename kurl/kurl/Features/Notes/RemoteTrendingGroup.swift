@@ -12,28 +12,40 @@ final class TrendingNoteActions {
 
     let item: TrendingNote
     private let signedIn: @MainActor () -> Bool
+    private let marks: NoteMarkStore
     private(set) var local: Note?
-    private(set) var liked = false
     private(set) var working = false
     private(set) var followed: RemoteAccount?
-    private(set) var reposted = false
     private var likedAtResolve = false
     private var repostedAtResolve = false
+    private var pressedLike: Bool?
+    private var pressedRepost: Bool?
     private var liking = false
     private var reposting = false
-    private var serverLiked: Bool?
-    private var serverReposted: Bool?
 
-    var likeCount: Int64 {
-        max(item.likeCount + (liked ? 1 : 0) - (likedAtResolve ? 1 : 0), 0)
+    var liked: Bool { pressedLike ?? keptLike }
+
+    var reposted: Bool { pressedRepost ?? keptRepost }
+
+    private var keptLike: Bool { local.flatMap { marks[$0.id]?.liked } ?? likedAtResolve }
+
+    private var keptRepost: Bool { local.flatMap { marks[$0.id]?.reposted } ?? repostedAtResolve }
+
+    func likeCount(over shown: Int64) -> Int64 {
+        max(shown + (liked ? 1 : 0) - (likedAtResolve ? 1 : 0), 0)
     }
 
-    var repostCount: Int64 {
-        max((item.repostCount ?? 0) + (reposted ? 1 : 0) - (repostedAtResolve ? 1 : 0), 0)
+    func repostCount(over shown: Int64?) -> Int64 {
+        max((shown ?? 0) + (reposted ? 1 : 0) - (repostedAtResolve ? 1 : 0), 0)
     }
 
-    init(item: TrendingNote, signedIn: @escaping @MainActor () -> Bool = { AuthStore.shared.isSignedIn }) {
+    init(
+        item: TrendingNote,
+        marks: NoteMarkStore = .shared,
+        signedIn: @escaping @MainActor () -> Bool = { AuthStore.shared.isSignedIn }
+    ) {
         self.item = item
+        self.marks = marks
         self.signedIn = signedIn
     }
 
@@ -47,10 +59,6 @@ final class TrendingNoteActions {
             local = note
             likedAtResolve = note.likedByMe == true
             repostedAtResolve = note.repostedByMe == true
-            serverLiked = likedAtResolve
-            serverReposted = repostedAtResolve
-            if !liking { liked = likedAtResolve }
-            if !reposting { reposted = repostedAtResolve }
             return .done(note)
         case .signIn:
             return .signIn
@@ -69,19 +77,19 @@ final class TrendingNoteActions {
         liking = true
         defer { liking = false }
         let target = !liked
-        liked = target
+        pressedLike = target
+        defer { pressedLike = nil }
         let outcome = await localNote(quietly: true)
-        guard case .done(let note) = outcome else {
-            liked = !target
-            return outcome
-        }
-        if serverLiked == target { return outcome }
+        guard case .done(let note) = outcome else { return outcome }
+        if keptLike == target { return outcome }
         do {
-            liked = try await NoteAPI.setLike(id: note.id, on: target).liked
-            serverLiked = liked
+            let status = try await NoteAPI.setLike(id: note.id, on: target)
+            marks.update(note.id) {
+                $0.liked = status.liked
+                $0.likeCount = status.likeCount
+            }
             return outcome
         } catch {
-            liked = !target
             return .failed(String(localized: "좋아요를 반영하지 못했어요"))
         }
     }
@@ -92,19 +100,19 @@ final class TrendingNoteActions {
         reposting = true
         defer { reposting = false }
         let target = !reposted
-        reposted = target
+        pressedRepost = target
+        defer { pressedRepost = nil }
         let outcome = await localNote(quietly: true)
-        guard case .done(let note) = outcome else {
-            reposted = !target
-            return outcome
-        }
-        if serverReposted == target { return outcome }
+        guard case .done(let note) = outcome else { return outcome }
+        if keptRepost == target { return outcome }
         do {
-            reposted = try await NoteAPI.setRepost(id: note.id, on: target).reposted
-            serverReposted = reposted
+            let status = try await NoteAPI.setRepost(id: note.id, on: target)
+            marks.update(note.id) {
+                $0.reposted = status.reposted
+                $0.repostCount = status.repostCount
+            }
             return outcome
         } catch {
-            reposted = !target
             return .failed(String(localized: "리포스트하지 못했어요"))
         }
     }
@@ -121,6 +129,52 @@ final class TrendingNoteActions {
         } catch {
             return .failed(FederationAPI.message(for: error))
         }
+    }
+}
+
+@MainActor
+final class TrendingNoteActionsStore {
+    static let shared = TrendingNoteActionsStore()
+
+    private struct Entry {
+        let actions: TrendingNoteActions
+        var used: Int
+    }
+
+    private let limit: Int
+    private let make: @MainActor (TrendingNote) -> TrendingNoteActions
+    private var held: [String: Entry] = [:]
+    private var clock = 0
+
+    init(
+        limit: Int = 300,
+        make: @escaping @MainActor (TrendingNote) -> TrendingNoteActions = { TrendingNoteActions(item: $0) }
+    ) {
+        self.limit = limit
+        self.make = make
+    }
+
+    func actions(for item: TrendingNote) -> TrendingNoteActions {
+        clock += 1
+        if let kept = held[item.uri]?.actions {
+            held[item.uri]?.used = clock
+            return kept
+        }
+        let made = make(item)
+        held[item.uri] = Entry(actions: made, used: clock)
+        if held.count > limit { evict(sparing: item.uri) }
+        return made
+    }
+
+    func reset() {
+        held = [:]
+    }
+
+    private func evict(sparing fresh: String) {
+        let others = held.filter { $0.key != fresh }
+        let untouched = others.filter { $0.value.actions.local == nil }
+        let oldest = (untouched.isEmpty ? others : untouched).min { $0.value.used < $1.value.used }
+        if let oldest { held[oldest.key] = nil }
     }
 }
 
@@ -145,11 +199,13 @@ struct TrendingNoteRow: View {
         self.item = item
         self.showsContext = showsContext
         self.marker = context
-        _actions = State(initialValue: TrendingNoteActions(item: item))
+        _actions = State(initialValue: TrendingNoteActionsStore.shared.actions(for: item))
     }
 
     private var unit: CGFloat { min(scale, 1.8) }
     private static let actionBox: CGFloat = 22
+    private var likeCount: Int64 { actions.likeCount(over: item.likeCount) }
+    private var repostCount: Int64 { actions.repostCount(over: item.repostCount) }
 
     var body: some View {
         NoteRowView(
@@ -188,15 +244,15 @@ struct TrendingNoteRow: View {
                 HStack(spacing: 4) {
                     NoteGlyphView(glyph: .heart, active: actions.liked, size: Self.actionBox * unit)
                         .modifier(GlyphPop(trigger: reduceMotion ? false : actions.liked))
-                    if actions.likeCount > 0 {
-                        Text("\(actions.likeCount)")
+                    if likeCount > 0 {
+                        Text("\(likeCount)")
                             .monospacedDigit()
-                            .contentTransition(.numericText(value: Double(actions.likeCount)))
+                            .contentTransition(.numericText(value: Double(likeCount)))
                     }
                 }
                 .typeScale(.lede)
                 .foregroundStyle(actions.liked ? Palette.accent : Palette.ink)
-                .animation(reduceMotion ? nil : Motion.move, value: actions.likeCount)
+                .animation(reduceMotion ? nil : Motion.move, value: likeCount)
                 .expandTapTarget()
             }
             .buttonStyle(.plain)
@@ -233,15 +289,15 @@ struct TrendingNoteRow: View {
                 HStack(spacing: 4) {
                     NoteGlyphView(glyph: .repost, active: actions.reposted, size: Self.actionBox * unit)
                         .modifier(GlyphPop(trigger: reduceMotion ? false : actions.reposted))
-                    if actions.repostCount > 0 {
-                        Text("\(actions.repostCount)")
+                    if repostCount > 0 {
+                        Text("\(repostCount)")
                             .monospacedDigit()
-                            .contentTransition(.numericText(value: Double(actions.repostCount)))
+                            .contentTransition(.numericText(value: Double(repostCount)))
                     }
                 }
                 .typeScale(.lede)
                 .foregroundStyle(actions.reposted ? Palette.accent : Palette.ink)
-                .animation(reduceMotion ? nil : Motion.move, value: actions.repostCount)
+                .animation(reduceMotion ? nil : Motion.move, value: repostCount)
                 .padding(12)
                 .contentShape(Rectangle())
             }

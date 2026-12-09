@@ -292,9 +292,8 @@ struct NoteRowView: View {
     @State private var likeTaps = 0
     @State private var addingToSeries = false
     @State private var repostTaps = 0
-    @State private var bookmarked: Bool
+    @State private var marks = NoteMarkStore.shared
     @State private var bookmarkTaps = 0
-    @State private var conversationMuted: Bool
     @State private var reporting = false
     @State private var quoting = false
     @State private var writingPost = false
@@ -341,11 +340,11 @@ struct NoteRowView: View {
         self.detached = detached
         self.context = context
         _engagement = State(initialValue: NoteEngagement(note))
-        _bookmarked = State(initialValue: note.bookmarkedByMe == true)
-        _conversationMuted = State(initialValue: note.conversationMuted == true)
     }
 
     private var isMine: Bool { AuthStore.shared.me?.id == note.author.id }
+    private var bookmarked: Bool { marks[note.id]?.bookmarked ?? (note.bookmarkedByMe == true) }
+    private var conversationMuted: Bool { marks[note.id]?.conversationMuted ?? (note.conversationMuted == true) }
     private var reach: QuoteReach { QuoteReach(note: note) }
     /// 시리즈에 넣을 수 있는 노트 — 내 노트이고 시리즈 독자가 읽을 수 있는 범위(공개·조용한 공개).
     private var seriesAddable: Bool { isMine && note.noteVisibility.shareable }
@@ -541,11 +540,7 @@ struct NoteRowView: View {
         .loginPrompt(isPresented: $showLoginSheet, message: loginMessage)
         .task(id: "\(note.id)|\(note.body.hashValue)|\(note.language ?? "")") { await probeTranslation() }
         .translationRunner($translationRequest)
-        .onChange(of: note) { _, next in
-            engagement.sync(next)
-            bookmarked = next.bookmarkedByMe == true
-            conversationMuted = next.conversationMuted == true
-        }
+        .onChange(of: note) { _, next in engagement.sync(next) }
     }
 
     @ViewBuilder private var avatarLink: some View {
@@ -1281,27 +1276,29 @@ struct NoteRowView: View {
             askLogin("북마크하려면 로그인하세요")
             return
         }
+        let id = note.id
         let target = !bookmarked
-        bookmarked = target
+        marks.update(id) { $0.bookmarked = target }
         do {
-            _ = try await NoteAPI.setBookmark(id: note.id, on: target)
+            _ = try await NoteAPI.setBookmark(id: id, on: target)
             ToastCenter.shared.show(String(localized: target ? "북마크에 넣었어요" : "북마크에서 뺐어요"))
         } catch {
-            bookmarked = !target
+            marks.update(id) { $0.bookmarked = !target }
             ToastCenter.shared.show(String(localized: "북마크를 바꾸지 못했어요"))
         }
     }
 
     private func toggleConversationMute() async {
+        let id = note.id
         let target = !conversationMuted
-        conversationMuted = target
+        marks.update(id) { $0.conversationMuted = target }
         do {
-            _ = try await NoteAPI.setConversationMuted(id: note.id, on: target)
+            _ = try await NoteAPI.setConversationMuted(id: id, on: target)
             ToastCenter.shared.show(String(localized: target
                 ? "이 대화의 알림을 껐어요"
                 : "이 대화의 알림을 다시 받아요"))
         } catch {
-            conversationMuted = !target
+            marks.update(id) { $0.conversationMuted = !target }
             ToastCenter.shared.show(String(localized: "대화 알림을 바꾸지 못했어요"))
         }
     }
